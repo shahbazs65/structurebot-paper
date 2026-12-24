@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StructureBot Paper Trading</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#070b14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: {
+              950: '#070b14',
+              900: '#0d1321',
+              800: '#131c31',
+              700: '#1c2942',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #070b14; color: #e2e8f0; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0d1321; }
+    ::-webkit-scrollbar-thumb { background: #26344f; border-radius: 9999px; }
+    .glow-emerald { box-shadow: 0 0 20px -6px rgba(16, 185, 129, 0.35); }
+    .glow-rose { box-shadow: 0 0 20px -6px rgba(244, 63, 94, 0.35); }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-surface-900/95 backdrop-blur">
+    <div class="mx-auto max-w-7xl px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <i data-lucide="bot" class="h-5 w-5 text-slate-950"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">StructureBot <span class="text-emerald-400">Paper</span></h1>
+            <span id="feed-mode-badge" class="hidden sm:inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              SIMULATED
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">Structure • S/R Zones • Liquidity • Isolated Risk</p>
+        </div>
+      </div>
+
+      <!-- Coin Selector & Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="coin-select" aria-label="Select coin" class="rounded-lg border border-slate-700 bg-surface-800 px-2.5 py-1.5 text-xs font-semibold text-white focus:border-emerald-500 focus:outline-none">
+          <option value="BTCUSDT">BTC / USDT</option>
+          <option value="ETHUSDT">ETH / USDT</option>
+          <option value="SOLUSDT">SOL / USDT</option>
+          <option value="BNBUSDT">BNB / USDT</option>
+          <option value="XRPUSDT">XRP / USDT</option>
+        </select>
+
+        <div class="flex items-center rounded-lg border border-slate-700 bg-surface-800 p-0.5 text-xs">
+          <button type="button" data-tf="15m" class="tf-btn rounded-md px-2 py-1 font-semibold bg-emerald-500 text-slate-950 transition">15m</button>
+          <button type="button" data-tf="1H" class="tf-btn rounded-md px-2 py-1 font-semibold text-slate-300 hover:text-white transition">1H</button>
+          <button type="button" data-tf="4H" class="tf-btn rounded-md px-2 py-1 font-semibold text-slate-300 hover:text-white transition">4H</button>
+        </div>
+
+        <button id="toggle-bot-btn" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition">
+          <i data-lucide="play" class="h-3.5 w-3.5"></i>
+          <span>Start Auto-Bot</span>
+        </button>
+
+        <button id="data-source-btn" type="button" class="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 px-2.5 py-1.5 text-xs font-semibold text-cyan-300 transition" title="Try live public Binance candles (falls back to simulator if blocked)">
+          <i data-lucide="wifi" class="h-3.5 w-3.5"></i>
+          <span id="data-source-label" class="hidden sm:inline">Use Binance</span>
+        </button>
+
+        <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 hover:bg-surface-700 px-2.5 py-1.5 text-xs font-medium text-emerald-300 transition" title="Toggle trade alert sound">
+          <i data-lucide="volume-2" class="h-3.5 w-3.5"></i>
+        </button>
+
+        <button id="pause-feed-btn" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 hover:bg-surface-700 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition" title="Pause / Resume live candles">
+          <i data-lucide="pause" class="h-3.5 w-3.5"></i>
+          <span class="hidden sm:inline">Live Feed</span>
+        </button>
+
+        <button id="reset-btn" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 hover:border-rose-500/50 hover:text-rose-300 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition" title="Reset paper account">
+          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="mx-auto max-w-7xl px-3 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-slate-800/60">
+      <button type="button" data-tab="overview" class="nav-tab flex items-center gap-1.5 border-b-2 border-emerald-400 px-3 py-2 text-xs font-semibold text-emerald-400 whitespace-nowrap">
+        <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i> Dashboard
+      </button>
+      <button type="button" data-tab="journal" class="nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap">
+        <i data-lucide="scroll-text" class="h-3.5 w-3.5"></i> Trade Log <span id="tab-trade-count" class="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">0</span>
+      </button>
+      <button type="button" data-tab="calculator" class="nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap">
+        <i data-lucide="calculator" class="h-3.5 w-3.5"></i> Risk Calculator
+      </button>
+      <button type="button" data-tab="levels" class="nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap">
+        <i data-lucide="layers" class="h-3.5 w-3.5"></i> Key Levels <span id="tab-levels-count" class="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">0</span>
+      </button>
+      <button type="button" data-tab="settings" class="nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap">
+        <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5"></i> Strategy Rules
+      </button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-3 sm:px-6 py-4 space-y-4">
+    <!-- Multi-Coin Live Scanner Strip -->
+    <section class="rounded-xl border border-slate-800/80 bg-surface-900/90 px-3 py-2 flex flex-wrap items-center gap-2 text-[11px]">
+      <span class="font-semibold text-slate-400 flex items-center gap-1 shrink-0 mr-1">
+        <i data-lucide="scan-line" class="h-3.5 w-3.5 text-cyan-400"></i> Scanner:
+      </span>
+      <div id="scanner-strip" class="flex flex-wrap items-center gap-2 flex-1"></div>
+    </section>
+
+    <!-- KPI Summary Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="rounded-xl border border-slate-800 bg-surface-900 p-3.5">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <span>Paper Equity</span>
+          <i data-lucide="wallet" class="h-3.5 w-3.5 text-cyan-400"></i>
+        </div>
+        <div id="kpi-equity" class="mt-1 text-lg sm:text-xl font-bold text-white tabular-nums">$1,000.00</div>
+        <div id="kpi-equity-sub" class="text-[11px] text-slate-400 tabular-nums">Start: $1,000.00</div>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-surface-900 p-3.5">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <span>Net PnL (After Fees)</span>
+          <i data-lucide="trending-up" class="h-3.5 w-3.5 text-emerald-400"></i>
+        </div>
+        <div id="kpi-netpnl" class="mt-1 text-lg sm:text-xl font-bold text-emerald-400 tabular-nums">$0.00</div>
+        <div id="kpi-fees-sub" class="text-[11px] text-slate-400 tabular-nums">Fees: $0.00 • Fund: $0.00</div>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-surface-900 p-3.5">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <span>Win Rate</span>
+          <i data-lucide="target" class="h-3.5 w-3.5 text-indigo-400"></i>
+        </div>
+        <div id="kpi-winrate" class="mt-1 text-lg sm:text-xl font-bold text-white tabular-nums">0.0%</div>
+        <div id="kpi-winrate-sub" class="text-[11px] text-slate-400 tabular-nums">0W / 0L • PF: 0.00</div>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-surface-900 p-3.5">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <span>Daily Loss Limit</span>
+          <i data-lucide="shield-alert" class="h-3.5 w-3.5 text-amber-400"></i>
+        </div>
+        <div id="kpi-daily-pnl" class="mt-1 text-lg sm:text-xl font-bold text-white tabular-nums">0.00%</div>
+        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="daily-limit-bar" class="h-full rounded-full bg-emerald-500 transition-all" style="width: 0%"></div>
+        </div>
+        <div id="kpi-daily-sub" class="mt-1 text-[10px] text-slate-400 tabular-nums">Day: -3.0% • Wk: -7.0% • 0/3</div>
+      </div>
+
+      <div class="col-span-2 lg:col-span-1 rounded-xl border border-slate-800 bg-surface-900 p-3.5">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-400">
+          <span>Bot Status</span>
+          <i data-lucide="activity" class="h-3.5 w-3.5 text-emerald-400"></i>
+        </div>
+        <div id="kpi-status-badge" class="mt-1 inline-flex items-center gap-1.5 rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300">
+          <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+          <span>IDLE</span>
+        </div>
+        <div id="kpi-htf-sub" class="mt-1.5 text-[11px] text-slate-400">HTF (1H): <span class="font-semibold text-amber-300">RANGE</span></div>
+      </div>
+    </section>
+
+    <!-- TAB 1: OVERVIEW & LIVE CHART -->
+    <section id="tab-overview" class="space-y-4">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <!-- Main Candlestick Chart -->
+        <div class="xl:col-span-8 rounded-2xl border border-slate-800 bg-surface-900 p-3 sm:p-4 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="chart-pair" class="text-sm sm:text-base font-bold text-white">BTCUSDT</span>
+                  <span id="chart-tf-badge" class="rounded bg-surface-700 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">15m</span>
+                </div>
+                <div id="chart-price" class="text-lg sm:text-xl font-extrabold text-emerald-400 tabular-nums">$47,126.91</div>
+              </div>
+              <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                <span id="badge-structure" class="rounded-md border border-slate-700 bg-surface-800 px-2 py-1 font-semibold text-amber-300">LTF: RANGE</span>
+                <span id="badge-htf" class="rounded-md border border-slate-700 bg-surface-800 px-2 py-1 font-semibold text-amber-300">HTF: RANGE</span>
+                <span id="badge-candle" class="rounded-md border border-slate-700 bg-surface-800 px-2 py-1 font-semibold text-slate-300">Candle: Normal</span>
+                <span id="badge-liq" class="rounded-md border border-slate-700 bg-surface-800 px-2 py-1 font-semibold text-cyan-300">Liq: —</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <span class="text-slate-400">Speed:</span>
+              <button type="button" data-speed="1200" class="speed-btn rounded px-2 py-1 bg-emerald-500 text-slate-950 font-bold">1x</button>
+              <button type="button" data-speed="550" class="speed-btn rounded px-2 py-1 bg-surface-800 text-slate-300 hover:bg-surface-700 font-semibold">2x</button>
+              <button type="button" data-speed="220" class="speed-btn rounded px-2 py-1 bg-surface-800 text-slate-300 hover:bg-surface-700 font-semibold">5x</button>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-[10px] text-slate-400">
+            <span class="inline-flex items-center gap-1"><span class="h-2 w-4 rounded-sm bg-rose-500/25 border border-rose-500/60"></span>Resistance Zone (BSL/EQH)</span>
+            <span class="inline-flex items-center gap-1"><span class="h-2 w-4 rounded-sm bg-emerald-500/25 border border-emerald-500/60"></span>Support Zone (SSL/EQL)</span>
+            <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-cyan-400"></span>Entry / Active Levels</span>
+            <span class="inline-flex items-center gap-1"><span class="h-0.5 w-3 bg-emerald-400"></span>TP1 / TP2</span>
+            <span class="inline-flex items-center gap-1"><span class="h-0.5 w-3 bg-rose-400"></span>Stop-Loss</span>
+          </div>
+
+          <!-- Canvas Container -->
+          <div class="relative w-full h-80 sm:h-96 rounded-xl bg-surface-950 border border-slate-800/80 overflow-hidden">
+            <canvas id="candle-canvas" class="w-full h-full block"></canvas>
+            <div id="chart-signal-toast" class="pointer-events-none hidden absolute top-3 left-3 rounded-lg border border-emerald-500/40 bg-surface-900/90 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 backdrop-blur">
+              Signal Detected
+            </div>
+          </div>
+
+          <!-- Bottom Live Strategy Signals Feed -->
+          <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div class="rounded-lg bg-surface-800/70 p-2.5 border border-slate-800">
+              <div class="text-slate-400">Resistance Zone</div>
+              <div id="sig-res" class="mt-0.5 font-bold text-rose-300 tabular-nums">—</div>
+            </div>
+            <div class="rounded-lg bg-surface-800/70 p-2.5 border border-slate-800">
+              <div class="text-slate-400">Support Zone</div>
+              <div id="sig-sup" class="mt-0.5 font-bold text-emerald-300 tabular-nums">—</div>
+            </div>
+            <div class="rounded-lg bg-surface-800/70 p-2.5 border border-slate-800">
+              <div class="text-slate-400">ATR Volatility</div>
+              <div id="sig-atr" class="mt-0.5 font-bold text-cyan-300 tabular-nums">—</div>
+            </div>
+            <div class="rounded-lg bg-surface-800/70 p-2.5 border border-slate-800">
+              <div class="text-slate-400">Last Setup</div>
+              <div id="sig-last" class="mt-0.5 font-bold text-slate-200 truncate">Waiting…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Active Position & Manual Trade Execution -->
+        <div class="xl:col-span-4 space-y-4">
+          <!-- Active Position Card -->
+          <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="crosshair" class="h-4 w-4 text-cyan-400"></i> Active Position
+              </h2>
+              <span id="pos-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-400">NO POSITION</span>
+            </div>
+
+            <div id="pos-empty" class="py-6 text-center text-xs text-slate-500">
+              <i data-lucide="radar" class="h-7 w-7 mx-auto mb-2 text-slate-600"></i>
+              Start Auto-Bot or place a manual Long / Short paper trade below.
+            </div>
+
+            <div id="pos-details" class="hidden space-y-3">
+              <div class="flex items-center justify-between rounded-xl bg-surface-800/80 p-3 border border-slate-700/60">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span id="pos-side" class="rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-300">LONG</span>
+                    <span id="pos-coin" class="text-xs font-bold text-white">BTCUSDT</span>
+                    <span id="pos-setup" class="text-[10px] text-slate-400">SSL Sweep</span>
+                  </div>
+                  <div id="pos-qty" class="mt-1 text-[11px] text-slate-400 tabular-nums">Qty: 0.000</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-400">Unrealized PnL</div>
+                  <div id="pos-upnl" class="text-base font-extrabold text-emerald-400 tabular-nums">$0.00</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                <div class="rounded-lg bg-surface-950 p-2 border border-slate-800">
+                  <span class="text-slate-400 block">Entry</span>
+                  <span id="pos-entry" class="font-bold text-white">—</span>
+                </div>
+                <div class="rounded-lg bg-surface-950 p-2 border border-slate-800">
+                  <span class="text-slate-400 block">Stop-Loss</span>
+                  <span id="pos-sl" class="font-bold text-rose-400">—</span>
+                </div>
+                <div class="rounded-lg bg-surface-950 p-2 border border-slate-800">
+                  <span class="text-slate-400 block">TP1 (50% Close)</span>
+                  <span id="pos-tp1" class="font-bold text-emerald-300">—</span>
+                </div>
+                <div class="rounded-lg bg-surface-950 p-2 border border-slate-800">
+                  <span class="text-slate-400 block">TP2 (Final)</span>
+                  <span id="pos-tp2" class="font-bold text-emerald-400">—</span>
+                </div>
+                <div class="rounded-lg bg-surface-950 p-2 border border-amber-500/25">
+                  <span class="text-amber-300/80 block">Mark Price</span>
+                  <span id="pos-mark" class="font-bold text-amber-200">—</span>
+                </div>
+                <div class="rounded-lg bg-surface-950 p-2 border border-rose-500/30">
+                  <span class="text-rose-300/80 block">Est. Liquidation</span>
+                  <span id="pos-liq" class="font-bold text-rose-400">—</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-slate-400 px-1 tabular-nums">
+                <span id="pos-margin">Margin (Iso): $0.00</span>
+                <span id="pos-funding">Funding Paid: $0.00</span>
+              </div>
+
+              <button id="close-pos-btn" type="button" class="w-full rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 py-2 text-xs font-bold text-rose-300 transition">
+                Close Position at Market (Reduce-Only)
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Manual Paper Trade -->
+          <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4 space-y-3">
+            <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="zap" class="h-4 w-4 text-amber-400"></i> Manual Paper Order
+            </h2>
+            <div class="flex rounded-lg border border-slate-700 bg-surface-950 p-0.5 text-[11px]">
+              <button type="button" data-otype="MARKET" class="otype-btn flex-1 rounded-md py-1 font-bold bg-emerald-500 text-slate-950">Market</button>
+              <button type="button" data-otype="LIMIT" class="otype-btn flex-1 rounded-md py-1 font-semibold text-slate-400 hover:text-white">Limit</button>
+              <button type="button" data-otype="STOP" class="otype-btn flex-1 rounded-md py-1 font-semibold text-slate-400 hover:text-white">Stop-Mkt</button>
+            </div>
+            <div id="order-trigger-wrap" class="hidden">
+              <label class="text-[10px] text-slate-400 block mb-1">Trigger / Limit Price ($)</label>
+              <input id="order-trigger-price" type="number" step="any" placeholder="Enter target price" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-2.5 py-1.5 text-xs text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </div>
+            <p class="text-[11px] text-slate-400">Uses your fixed <span id="manual-risk-label" class="font-semibold text-white">1.0%</span> risk per trade &amp; ATR invalidation Stop-Loss automatically.</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="manual-long-btn" type="button" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/15 transition flex items-center justify-center gap-1">
+                <i data-lucide="arrow-up-right" class="h-4 w-4"></i> Open LONG
+              </button>
+              <button id="manual-short-btn" type="button" class="rounded-xl bg-rose-500 hover:bg-rose-400 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-rose-500/15 transition flex items-center justify-center gap-1">
+                <i data-lucide="arrow-down-right" class="h-4 w-4"></i> Open SHORT
+              </button>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
+              <span>Fee + Slippage</span>
+              <span class="font-semibold text-slate-300 tabular-nums">0.05% + 0.02%</span>
+            </div>
+            <div id="pending-orders-box" class="hidden pt-2 border-t border-slate-800 space-y-1.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Pending Orders</div>
+              <div id="pending-orders-list" class="space-y-1 text-[11px]"></div>
+            </div>
+          </div>
+
+          <!-- Bot Decision Log (Mini) -->
+          <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
+            <h2 class="text-sm font-bold text-white mb-2 flex items-center gap-1.5">
+              <i data-lucide="terminal" class="h-4 w-4 text-slate-400"></i> Live Bot Activity
+            </h2>
+            <div id="activity-log" class="space-y-1.5 max-h-40 overflow-y-auto text-[11px] pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Equity Curve Card -->
+      <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">Paper Equity Curve</h2>
+            <p class="text-[11px] text-slate-400">Net account balance after simulated taker fees &amp; slippage</p>
+          </div>
+          <span id="equity-dd" class="rounded-md bg-surface-800 px-2 py-1 text-[11px] font-semibold text-slate-300 tabular-nums">Max DD: 0.00%</span>
+        </div>
+        <div class="relative h-56 w-full">
+          <canvas id="equity-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TRADE JOURNAL -->
+    <section id="tab-journal" class="hidden space-y-4">
+      <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Paper Trade Journal</h2>
+            <p class="text-xs text-slate-400">Every simulated trade logged with entry, exit, setup reason, fees &amp; net PnL.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex rounded-lg border border-slate-700 bg-surface-800 p-0.5 text-xs">
+              <button type="button" data-filter="all" class="log-filter-btn rounded-md px-2.5 py-1 font-semibold bg-emerald-500 text-slate-950">All</button>
+              <button type="button" data-filter="win" class="log-filter-btn rounded-md px-2.5 py-1 font-semibold text-slate-300 hover:text-white">Wins</button>
+              <button type="button" data-filter="loss" class="log-filter-btn rounded-md px-2.5 py-1 font-semibold text-slate-300 hover:text-white">Losses</button>
+            </div>
+            <button id="export-csv-btn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-surface-800 hover:bg-surface-700 px-3 py-1.5 text-xs font-semibold text-white transition">
+              <i data-lucide="download" class="h-3.5 w-3.5"></i> Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Setup-Wise Analytics -->
+        <div id="setup-analytics" class="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"></div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr>
+                <th class="px-3 py-2.5">Time</th>
+                <th class="px-3 py-2.5">Pair</th>
+                <th class="px-3 py-2.5">Side</th>
+                <th class="px-3 py-2.5">Setup</th>
+                <th class="px-3 py-2.5 text-right">Entry</th>
+                <th class="px-3 py-2.5 text-right">Exit</th>
+                <th class="px-3 py-2.5 text-right">Qty</th>
+                <th class="px-3 py-2.5 text-right">Fees</th>
+                <th class="px-3 py-2.5 text-right">Funding</th>
+                <th class="px-3 py-2.5 text-right">Net PnL</th>
+              </tr>
+            </thead>
+            <tbody id="trade-log-body" class="divide-y divide-slate-800/80 tabular-nums">
+              <tr>
+                <td colspan="10" class="px-3 py-8 text-center text-slate-500">No closed trades yet. Run Auto-Bot or place a manual paper trade!</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: POSITION & RISK CALCULATOR -->
+    <section id="tab-calculator" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-surface-900 p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Position Size &amp; R:R Calculator</h2>
+            <p class="text-xs text-slate-400">Exact Week 4 formula: <span class="font-semibold text-slate-200">Position Size = Risk $ ÷ |Entry − Stop Loss|</span> (Margin ≠ Risk)</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="space-y-1">
+              <span class="text-slate-400">Account Balance ($)</span>
+              <input id="calc-balance" type="number" value="1000" min="10" step="10" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Risk Per Trade (%)</span>
+              <input id="calc-risk" type="number" value="1" min="0.1" max="5" step="0.1" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Entry Price ($)</span>
+              <input id="calc-entry" type="number" value="47127" min="0.0001" step="any" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Stop-Loss Price ($)</span>
+              <input id="calc-sl" type="number" value="46500" min="0.0001" step="any" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Take-Profit Price ($)</span>
+              <input id="calc-tp" type="number" value="48700" min="0.0001" step="any" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Isolated Leverage (x)</span>
+              <input id="calc-lev" type="number" value="5" min="1" max="50" step="1" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums focus:border-emerald-500 focus:outline-none">
+            </label>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-surface-900 p-5 space-y-4">
+          <h3 class="text-base font-bold text-white">Calculated Trade Plan</h3>
+          <div class="grid grid-cols-2 gap-3 tabular-nums">
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3.5">
+              <div class="text-[11px] text-slate-400">Planned Risk ($)</div>
+              <div id="res-risk-usd" class="mt-1 text-lg font-bold text-rose-400">$10.00</div>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3.5">
+              <div class="text-[11px] text-slate-400">Position Size (Units)</div>
+              <div id="res-units" class="mt-1 text-lg font-bold text-white">0.0100</div>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3.5">
+              <div class="text-[11px] text-slate-400">Notional Value ($)</div>
+              <div id="res-notional" class="mt-1 text-lg font-bold text-cyan-300">$940.00</div>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3.5">
+              <div class="text-[11px] text-slate-400">Required Margin ($)</div>
+              <div id="res-margin" class="mt-1 text-lg font-bold text-amber-300">$188.00</div>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3.5">
+              <div class="text-[11px] text-slate-400">Risk : Reward</div>
+              <div id="res-rr" class="mt-1 text-lg font-bold text-emerald-400">1 : 2.50</div>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3.5">
+              <div class="text-[11px] text-slate-400">Est. Net Profit (after 0.1% fees)</div>
+              <div id="res-netprofit" class="mt-1 text-lg font-bold text-emerald-300">$24.06</div>
+            </div>
+          </div>
+          <div id="calc-warning" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3B: HISTORICAL KEY LEVELS (DAY 12 - UP TO 20 LEVELS) -->
+    <section id="tab-levels" class="hidden space-y-4">
+      <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Historical Key S/R Levels (Max 20)</h2>
+            <p class="text-xs text-slate-400">Week 2 Day 12 rule: Mark major zones with <strong class="text-slate-200">Why It Matters</strong> and <strong class="text-slate-200">Invalidate If</strong>.</p>
+          </div>
+          <button id="sync-levels-btn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition">
+            <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> Auto-Sync from Chart Swings
+          </button>
+        </div>
+
+        <form id="add-level-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+          <input id="lvl-price" type="number" step="any" placeholder="Price (e.g. 47500)" required class="sm:col-span-2 rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white tabular-nums focus:border-emerald-500 focus:outline-none">
+          <select id="lvl-type" class="sm:col-span-2 rounded-lg border border-slate-700 bg-surface-950 px-2.5 py-2 text-white focus:border-emerald-500 focus:outline-none">
+            <option value="Resistance">Resistance</option>
+            <option value="Support">Support</option>
+            <option value="EQH / BSL">EQH / BSL</option>
+            <option value="EQL / SSL">EQL / SSL</option>
+            <option value="Psychological">Psychological</option>
+          </select>
+          <input id="lvl-why" type="text" placeholder="Why it matters (e.g. Repeated 4H rejection)" required class="sm:col-span-3 rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white focus:border-emerald-500 focus:outline-none">
+          <input id="lvl-inv" type="text" placeholder="Invalidate if (e.g. Daily close above)" required class="sm:col-span-3 rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white focus:border-emerald-500 focus:outline-none">
+          <button type="submit" class="sm:col-span-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-2 font-bold text-slate-950 transition">+ Add Level</button>
+        </form>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <tr>
+                <th class="px-3 py-2">#</th>
+                <th class="px-3 py-2 text-right">Level Price</th>
+                <th class="px-3 py-2">Type</th>
+                <th class="px-3 py-2">Why It Matters</th>
+                <th class="px-3 py-2">Invalidate If</th>
+                <th class="px-3 py-2 text-right">Remove</th>
+              </tr>
+            </thead>
+            <tbody id="levels-body" class="divide-y divide-slate-800/80 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STRATEGY SETTINGS & 5-MODULE CHECKLIST -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-surface-900 p-5 space-y-4">
+          <h2 class="text-base font-bold text-white">Bot Risk &amp; Strategy Parameters</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="space-y-1">
+              <span class="text-slate-400">Risk Per Trade (%)</span>
+              <input id="set-risk" type="number" value="1.0" min="0.25" max="2.0" step="0.25" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Max Leverage Cap (x)</span>
+              <input id="set-lev" type="number" value="5" min="1" max="20" step="1" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">TP1 Risk:Reward (50% close)</span>
+              <input id="set-tp1" type="number" value="2.0" min="1.0" max="4.0" step="0.25" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">TP2 Risk:Reward (final 50%)</span>
+              <input id="set-tp2" type="number" value="3.0" min="1.5" max="6.0" step="0.25" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Daily Loss Limit (%)</span>
+              <input id="set-daily-loss" type="number" value="3.0" min="1.0" max="10.0" step="0.5" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Weekly Loss Limit (%)</span>
+              <input id="set-weekly-loss" type="number" value="7.0" min="2.0" max="20.0" step="0.5" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Max Trades Per Day</span>
+              <input id="set-max-trades" type="number" value="3" min="1" max="10" step="1" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+            <label class="space-y-1 sm:col-span-2">
+              <span class="text-slate-400">8-Hour Funding Rate (%)</span>
+              <input id="set-funding-rate" type="number" value="0.01" min="-0.1" max="0.2" step="0.005" class="w-full rounded-lg border border-slate-700 bg-surface-950 px-3 py-2 text-white font-semibold tabular-nums">
+            </label>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-800 text-xs">
+            <label class="flex items-center justify-between rounded-lg bg-surface-950 px-3 py-2.5 border border-slate-800 cursor-pointer">
+              <span>Enable Liquidity Sweep + Rejection Setup</span>
+              <input id="set-sweep" type="checkbox" checked class="h-4 w-4 accent-emerald-500">
+            </label>
+            <label class="flex items-center justify-between rounded-lg bg-surface-950 px-3 py-2.5 border border-slate-800 cursor-pointer">
+              <span>Enable S/R Breakout Retest / Flip Setup</span>
+              <input id="set-flip" type="checkbox" checked class="h-4 w-4 accent-emerald-500">
+            </label>
+            <label class="flex items-center justify-between rounded-lg bg-surface-950 px-3 py-2.5 border border-slate-800 cursor-pointer">
+              <span>Strict HTF Trend Alignment (1H Filter)</span>
+              <input id="set-htf" type="checkbox" checked class="h-4 w-4 accent-emerald-500">
+            </label>
+          </div>
+
+          <button id="save-settings-btn" type="button" class="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 py-2.5 text-xs font-bold text-slate-950 transition">
+            Save &amp; Apply Settings
+          </button>
+        </div>
+
+        <div class="lg:col-span-6 rounded-2xl border border-slate-800 bg-surface-900 p-5 space-y-3">
+          <h2 class="text-base font-bold text-white">5 Built-In Strategy Modules</h2>
+          <p class="text-xs text-slate-400">Built directly from your 6 curriculum infographics (Weeks 1–4).</p>
+          <div class="space-y-2.5 text-xs">
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3">
+              <div class="font-bold text-emerald-400">1. Multi-Timeframe Market Structure</div>
+              <p class="mt-0.5 text-slate-400">Detects major Swing Highs/Lows (HH+HL bullish, LH+LL bearish) and skips unclear/conflicting setups.</p>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3">
+              <div class="font-bold text-cyan-400">2. S/R Zones &amp; Role Reversal</div>
+              <p class="mt-0.5 text-slate-400">Uses ATR-buffered Support &amp; Resistance zones. Requires full candle body close for breakout confirmation.</p>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3">
+              <div class="font-bold text-amber-400">3. Liquidity Sweeps (BSL / SSL / EQH / EQL)</div>
+              <p class="mt-0.5 text-slate-400">Flags stop hunts past swing levels and waits for rejection close + candle confirmation before entering.</p>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3">
+              <div class="font-bold text-indigo-400">4. Contextual Candlesticks</div>
+              <p class="mt-0.5 text-slate-400">Engulfing, Hammer/Pin Bar, and Shooting Star are evaluated only at key S/R zones or sweeps.</p>
+            </div>
+            <div class="rounded-xl bg-surface-950 border border-slate-800 p-3">
+              <div class="font-bold text-rose-400">5. Futures Mechanics &amp; Safety Breakers</div>
+              <p class="mt-0.5 text-slate-400">Isolated margin sizing, partial close (50% TP1 / 50% TP2), simulated fees &amp; slippage, daily loss limit, and max daily trades cap.</p>
+            </div>
+          </div>
+          <p class="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5">
+            Reminder: This dashboard runs a <strong>simulated</strong> price engine for risk-free learning and testing. No strategy can guarantee daily profits.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // CONFIG & COIN PROFILES
+    // =========================================================================
+    const COINS = {
+      BTCUSDT: { price: 47126.91, vol: 0.0038, decimals: 2 },
+      ETHUSDT: { price: 1529.32,  vol: 0.0048, decimals: 2 },
+      SOLUSDT: { price: 59.02,    vol: 0.0068, decimals: 2 },
+      BNBUSDT: { price: 446.76,   vol: 0.0044, decimals: 2 },
+      XRPUSDT: { price: 0.7796,   vol: 0.0075, decimals: 4 }
+    };
+
+    const TF_MULT = { '15m': 1, '1H': 1.75, '4H': 2.6 };
+
+    const state = {
+      coin: 'BTCUSDT',
+      tf: '15m',
+      candles: [],
+      runningFeed: true,
+      autoBot: false,
+      tickMs: 1200,
+      timerId: null,
+      initialEquity: 1000,
+      equity: 1000,
+      dayStartEquity: 1000,
+      weekStartEquity: 1000,
+      peakEquity: 1000,
+      maxDrawdownPct: 0,
+      totalFees: 0,
+      totalFunding: 0,
+      tradesToday: 0,
+      dataMode: 'sim',
+      soundEnabled: true,
+      orderType: 'MARKET',
+      pendingOrders: [],
+      scannerState: {},
+      keyLevels: [],
+      trades: [],
+      equityHistory: [1000],
+      activePos: null,
+      lastSignalText: 'Waiting…',
+      logFilter: 'all',
+      settings: {
+        riskPct: 1.0,
+        maxLeverage: 5,
+        tp1RR: 2.0,
+        tp2RR: 3.0,
+        dailyLossLimit: 3.0,
+        weeklyLossLimit: 7.0,
+        fundingRatePct: 0.01,
+        maxDailyTrades: 3,
+        useSweep: true,
+        useFlip: true,
+        useHtfFilter: true,
+        feePct: 0.05,
+        slippagePct: 0.02
+      },
+      analysis: {
+        atr: 0,
+        resHigh: null,
+        resLow: null,
+        supHigh: null,
+        supLow: null,
+        lastSH: null,
+        lastSL: null,
+        ltfState: 0,
+        htfState: 0,
+        candleLabel: 'Normal',
+        isEQH: false,
+        isEQL: false,
+        swings: []
+      },
+      flipLevelSup: null,
+      flipLevelRes: null,
+      flipSupAge: 99,
+      flipResAge: 99,
+      signalMarker: null,
+      tickCount: 0
+    };
+
+    let equityChart = null;
+
+    // =========================================================================
+    // HELPERS
+    const STORAGE_KEY = 'structurebot_paper_v2';
+    function saveState() {
+      try {
+        const payload = {
+          equity: state.equity,
+          dayStartEquity: state.dayStartEquity,
+          weekStartEquity: state.weekStartEquity,
+          peakEquity: state.peakEquity,
+          maxDrawdownPct: state.maxDrawdownPct,
+          totalFees: state.totalFees,
+          totalFunding: state.totalFunding,
+          tradesToday: state.tradesToday,
+          trades: state.trades.slice(0, 120),
+          equityHistory: state.equityHistory.slice(-60),
+          keyLevels: state.keyLevels.slice(0, 20),
+          pendingOrders: state.pendingOrders,
+          settings: state.settings,
+          soundEnabled: state.soundEnabled
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const p = JSON.parse(raw);
+        if (typeof p.equity === 'number') state.equity = p.equity;
+        if (typeof p.dayStartEquity === 'number') state.dayStartEquity = p.dayStartEquity;
+        if (typeof p.weekStartEquity === 'number') state.weekStartEquity = p.weekStartEquity;
+        if (typeof p.peakEquity === 'number') state.peakEquity = p.peakEquity;
+        if (typeof p.maxDrawdownPct === 'number') state.maxDrawdownPct = p.maxDrawdownPct;
+        if (typeof p.totalFees === 'number') state.totalFees = p.totalFees;
+        if (typeof p.totalFunding === 'number') state.totalFunding = p.totalFunding;
+        if (typeof p.tradesToday === 'number') state.tradesToday = p.tradesToday;
+        if (Array.isArray(p.trades)) state.trades = p.trades;
+        if (Array.isArray(p.equityHistory) && p.equityHistory.length) state.equityHistory = p.equityHistory;
+        if (Array.isArray(p.keyLevels)) state.keyLevels = p.keyLevels;
+        if (Array.isArray(p.pendingOrders)) state.pendingOrders = p.pendingOrders;
+        if (p.settings) state.settings = { ...state.settings, ...p.settings };
+        if (typeof p.soundEnabled === 'boolean') state.soundEnabled = p.soundEnabled;
+        return true;
+      } catch (_) { return false; }
+    }
+
+    function playBeep(kind = 'entry') {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = kind === 'win' ? 660 : kind === 'loss' ? 280 : 520;
+        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.19);
+      } catch (_) {}
+    }
+
+    function updateScanner() {
+      Object.keys(COINS).forEach(sym => {
+        if (!state.scannerState[sym]) {
+          state.scannerState[sym] = {
+            price: COINS[sym].price,
+            trend: Math.random() > 0.55 ? 1 : (Math.random() > 0.5 ? -1 : 0)
+          };
+        }
+        if (sym === state.coin && state.candles.length) {
+          state.scannerState[sym].price = state.candles[state.candles.length - 1].close;
+          state.scannerState[sym].trend = state.analysis.htfState;
+        } else {
+          const drift = (Math.random() - 0.5) * COINS[sym].vol * 0.4;
+          state.scannerState[sym].price *= (1 + drift);
+          if (Math.random() < 0.03) state.scannerState[sym].trend = Math.random() > 0.5 ? 1 : -1;
+        }
+      });
+      const strip = document.getElementById('scanner-strip');
+      if (!strip) return;
+      strip.innerHTML = Object.keys(COINS).map(sym => {
+        const s = state.scannerState[sym];
+        const active = sym === state.coin;
+        const tTxt = s.trend === 1 ? 'BULL' : s.trend === -1 ? 'BEAR' : 'RNG';
+        const tCls = s.trend === 1 ? 'text-emerald-400' : s.trend === -1 ? 'text-rose-400' : 'text-amber-300';
+        const pFmt = s.price.toFixed(COINS[sym].decimals);
+        return `<button type="button" data-scan-coin="${sym}" class="scan-coin-btn inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 transition ${active ? 'border-emerald-500/60 bg-emerald-500/10 text-white' : 'border-slate-800 bg-surface-950/70 text-slate-300 hover:border-slate-600'}">
+          <span class="font-bold">${sym.replace('USDT','')}</span>
+          <span class="tabular-nums text-slate-400">$${pFmt}</span>
+          <span class="font-bold text-[10px] ${tCls}">${tTxt}</span>
+        </button>`;
+      }).join('');
+      strip.querySelectorAll('.scan-coin-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = btn.dataset.scanCoin;
+          if (c !== state.coin) {
+            document.getElementById('coin-select').value = c;
+            document.getElementById('coin-select').dispatchEvent(new Event('change'));
+          }
+        });
+      });
+    }
+
+    function renderPendingOrders() {
+      const box = document.getElementById('pending-orders-box');
+      const list = document.getElementById('pending-orders-list');
+      if (!state.pendingOrders.length) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      list.innerHTML = state.pendingOrders.map((o, i) => `
+        <div class="flex items-center justify-between rounded-lg bg-surface-950 px-2.5 py-1.5 border border-slate-800 tabular-nums">
+          <span><strong class="${o.side === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}">${o.side}</strong> ${o.type} ${o.coin.replace('USDT','')} @ ${fmtPrice(o.trigger)}</span>
+          <button type="button" data-cancel-ord="${i}" class="cancel-ord-btn text-rose-400 hover:text-rose-300 font-semibold text-[10px]">Cancel</button>
+        </div>
+      `).join('');
+      list.querySelectorAll('.cancel-ord-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          state.pendingOrders.splice(Number(b.dataset.cancelOrd), 1);
+          saveState();
+          renderPendingOrders();
+        });
+      });
+    }
+
+    function checkPendingOrders(candle) {
+      if (!state.pendingOrders.length || state.activePos) return;
+      for (let i = state.pendingOrders.length - 1; i >= 0; i--) {
+        const o = state.pendingOrders[i];
+        if (o.coin !== state.coin) continue;
+        let hit = false;
+        if (o.type === 'LIMIT') {
+          if (o.side === 'LONG' && candle.low <= o.trigger) hit = true;
+          if (o.side === 'SHORT' && candle.high >= o.trigger) hit = true;
+        } else if (o.type === 'STOP') {
+          if (o.side === 'LONG' && candle.high >= o.trigger) hit = true;
+          if (o.side === 'SHORT' && candle.low <= o.trigger) hit = true;
+        }
+        if (hit) {
+          state.pendingOrders.splice(i, 1);
+          openTrade(o.side, `${o.type} Order`);
+          saveState();
+          break;
+        }
+      }
+    }
+
+    function renderSetupAnalytics() {
+      const box = document.getElementById('setup-analytics');
+      if (!box) return;
+      const groups = {};
+      state.trades.forEach(t => {
+        const key = (t.setup || 'Manual').split(' • ')[0];
+        if (!groups[key]) groups[key] = { count: 0, wins: 0, pnl: 0 };
+        groups[key].count++;
+        if (t.netPnl > 0) groups[key].wins++;
+        groups[key].pnl += t.netPnl;
+      });
+      const keys = Object.keys(groups);
+      if (!keys.length) { box.innerHTML = ''; return; }
+      box.innerHTML = keys.slice(0, 4).map(k => {
+        const g = groups[k];
+        const wr = ((g.wins / g.count) * 100).toFixed(0);
+        return `<div class="rounded-lg border border-slate-800 bg-surface-950 p-2.5 tabular-nums">
+          <div class="text-slate-400 truncate font-medium">${k}</div>
+          <div class="mt-0.5 flex items-center justify-between">
+            <span class="font-bold text-white">${wr}% WR</span>
+            <span class="font-bold ${g.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${g.pnl >= 0 ? '+' : ''}${fmtUsd(g.pnl)}</span>
+          </div>
+          <div class="text-[10px] text-slate-500">${g.count} fill(s)</div>
+        </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    function fmtPrice(p) {
+      const d = COINS[state.coin].decimals;
+      return '$' + Number(p).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    }
+
+    function fmtUsd(v) {
+      const sign = v < 0 ? '-' : '';
+      return sign + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toast-container');
+      const colors = {
+        success: 'border-emerald-500/50 bg-emerald-950/90 text-emerald-200',
+        danger: 'border-rose-500/50 bg-rose-950/90 text-rose-200',
+        warn: 'border-amber-500/50 bg-amber-950/90 text-amber-200',
+        info: 'border-slate-700 bg-surface-900/95 text-slate-200'
+      };
+      const el = document.createElement('div');
+      el.className = `rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur transition ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3500);
+    }
+
+    function addActivity(msg, tone = 'slate') {
+      const box = document.getElementById('activity-log');
+      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const toneMap = {
+        emerald: 'text-emerald-400',
+        rose: 'text-rose-400',
+        amber: 'text-amber-300',
+        cyan: 'text-cyan-300',
+        slate: 'text-slate-300'
+      };
+      const row = document.createElement('div');
+      row.className = 'flex items-start gap-2 rounded bg-surface-950/80 px-2 py-1 border border-slate-800/70';
+      row.innerHTML = `<span class="text-slate-500 shrink-0 tabular-nums">${t}</span><span class="${toneMap[tone] || toneMap.slate}">${msg}</span>`;
+      box.prepend(row);
+      while (box.children.length > 25) box.removeChild(box.lastChild);
+    }
+
+    // =========================================================================
+    // SIMULATED CANDLE GENERATOR (WITH REALISTIC SWINGS & SWEEPS)
+    // =========================================================================
+    let simTrendBias = 0;
+
+    function makeNextCandle(prevClose) {
+      const cfg = COINS[state.coin];
+      const vol = cfg.vol * (TF_MULT[state.tf] || 1);
+      // Periodically shift market regime so swings & liquidity sweeps occur
+      if (Math.random() < 0.08) simTrendBias = (Math.random() - 0.5) * 0.45;
+      const drift = simTrendBias * vol;
+      const change = (Math.random() - 0.5) * 2 * vol + drift;
+      const open = prevClose;
+      const close = Math.max(cfg.price * 0.4, open * (1 + change));
+      const wickUp = Math.random() * vol * 0.9;
+      const wickDn = Math.random() * vol * 0.9;
+      const high = Math.max(open, close) * (1 + wickUp);
+      const low = Math.min(open, close) * (1 - wickDn);
+      return { open, high, low, close, ts: Date.now() };
+    }
+
+    function seedCandles() {
+      state.candles = [];
+      simTrendBias = 0.08;
+      const target = COINS[state.coin].price;
+      let p = target * 0.996;
+      for (let i = 0; i < 64; i++) {
+        const c = makeNextCandle(p);
+        state.candles.push(c);
+        p = c.close;
+      }
+      // Anchor latest candle precisely to verified spot price
+      const vol = COINS[state.coin].vol;
+      state.candles.push({
+        open: p,
+        high: Math.max(p, target) * (1 + vol * 0.3),
+        low: Math.min(p, target) * (1 - vol * 0.3),
+        close: target,
+        ts: Date.now()
+      });
+      state.flipLevelSup = null;
+      state.flipLevelRes = null;
+      state.flipSupAge = 99;
+      state.flipResAge = 99;
+      analyzeMarket();
+    }
+
+    // =========================================================================
+    // MARKET STRUCTURE, S/R ZONES, LIQUIDITY & CANDLESTICK ANALYSIS
+    // =========================================================================
+    function calcATR(candles, len = 14) {
+      if (candles.length < 2) return 0;
+      const start = Math.max(1, candles.length - len);
+      let sum = 0;
+      let cnt = 0;
+      for (let i = start; i < candles.length; i++) {
+        const cur = candles[i];
+        const prev = candles[i - 1];
+        const tr = Math.max(cur.high - cur.low, Math.abs(cur.high - prev.close), Math.abs(cur.low - prev.close));
+        sum += tr;
+        cnt++;
+      }
+      return cnt ? sum / cnt : 0;
+    }
+
+    function detectSwings(candles, leftRight = 3) {
+      const sh = [];
+      const sl = [];
+      for (let i = leftRight; i < candles.length - leftRight; i++) {
+        let isH = true, isL = true;
+        for (let j = i - leftRight; j <= i + leftRight; j++) {
+          if (j === i) continue;
+          if (candles[j].high >= candles[i].high) isH = false;
+          if (candles[j].low <= candles[i].low) isL = false;
+        }
+        if (isH) sh.push({ idx: i, price: candles[i].high, type: 'H' });
+        if (isL) sl.push({ idx: i, price: candles[i].low, type: 'L' });
+      }
+      return { sh, sl };
+    }
+
+    function analyzeMarket() {
+      const cs = state.candles;
+      if (cs.length < 20) return null;
+      const atr = calcATR(cs, 14);
+      const { sh, sl } = detectSwings(cs, 3);
+      const lastSH = sh.length ? sh[sh.length - 1].price : Math.max(...cs.slice(-20).map(c => c.high));
+      const prevSH = sh.length > 1 ? sh[sh.length - 2].price : lastSH;
+      const lastSL = sl.length ? sl[sl.length - 1].price : Math.min(...cs.slice(-20).map(c => c.low));
+      const prevSL = sl.length > 1 ? sl[sl.length - 2].price : lastSL;
+
+      const ltfBull = lastSH > prevSH && lastSL > prevSL;
+      const ltfBear = lastSH < prevSH && lastSL < prevSL;
+      const ltfState = ltfBull ? 1 : ltfBear ? -1 : 0;
+
+      // HTF approximation via slower swing lookback (avoids repaint)
+      const htfSwings = detectSwings(cs, 6);
+      const hSH = htfSwings.sh;
+      const hSL = htfSwings.sl;
+      let htfState = ltfState;
+      if (hSH.length >= 2 && hSL.length >= 2) {
+        const bullH = hSH[hSH.length - 1].price > hSH[hSH.length - 2].price && hSL[hSL.length - 1].price > hSL[hSL.length - 2].price;
+        const bearH = hSH[hSH.length - 1].price < hSH[hSH.length - 2].price && hSL[hSL.length - 1].price < hSL[hSL.length - 2].price;
+        htfState = bullH ? 1 : bearH ? -1 : 0;
+      }
+
+      const buf = atr * 0.35;
+      const cur = cs[cs.length - 1];
+      const prev = cs[cs.length - 2];
+
+      // Confirmed close breakouts
+      const resHigh = lastSH + buf;
+      const supLow = lastSL - buf;
+      if (cur.close > resHigh && prev.close <= resHigh) {
+        state.flipLevelSup = lastSH;
+        state.flipSupAge = 0;
+      } else {
+        state.flipSupAge++;
+      }
+      if (cur.close < supLow && prev.close >= supLow) {
+        state.flipLevelRes = lastSL;
+        state.flipResAge = 0;
+      } else {
+        state.flipResAge++;
+      }
+
+      // Candlestick Context
+      const body = Math.abs(cur.close - cur.open);
+      const rng = Math.max(cur.high - cur.low, 1e-8);
+      const uWick = cur.high - Math.max(cur.open, cur.close);
+      const lWick = Math.min(cur.open, cur.close) - cur.low;
+
+      const isBullEngulf = cur.close > cur.open && prev.close < prev.open && cur.close >= prev.open && cur.open <= prev.close;
+      const isBearEngulf = cur.close < cur.open && prev.close > prev.open && cur.close <= prev.open && cur.open >= prev.close;
+      const isHammer = cur.close >= cur.open && lWick >= body * 1.7 && uWick <= rng * 0.3;
+      const isShoot = cur.close <= cur.open && uWick >= body * 1.7 && lWick <= rng * 0.3;
+
+      let candleLabel = 'Normal';
+      if (isBullEngulf) candleLabel = 'Bull Engulf';
+      else if (isBearEngulf) candleLabel = 'Bear Engulf';
+      else if (isHammer) candleLabel = 'Hammer / Pin';
+      else if (isShoot) candleLabel = 'Shooting Star';
+      else if (body > atr * 1.1) candleLabel = 'Expansion';
+      else if (body < atr * 0.3) candleLabel = 'Compression';
+
+      const bullConfirm = isBullEngulf || isHammer || (cur.close > cur.open && body >= atr * 0.3 && lWick > uWick);
+      const bearConfirm = isBearEngulf || isShoot || (cur.close < cur.open && body >= atr * 0.3 && uWick > lWick);
+
+      const eqTol = atr * 0.25;
+      const isEQH = sh.length >= 2 && Math.abs(lastSH - prevSH) <= eqTol;
+      const isEQL = sl.length >= 2 && Math.abs(lastSL - prevSL) <= eqTol;
+
+      state.analysis = {
+        atr, lastSH, lastSL,
+        resHigh: lastSH + buf, resLow: lastSH - buf,
+        supHigh: lastSL + buf, supLow: lastSL - buf,
+        ltfState, htfState, candleLabel, isEQH, isEQL,
+        swings: [...sh.slice(-4), ...sl.slice(-4)]
+      };
+
+      // Entry Signals
+      const sslSweep = state.settings.useSweep && cur.low < lastSL && cur.close > lastSL && bullConfirm;
+      const bslSweep = state.settings.useSweep && cur.high > lastSH && cur.close < lastSH && bearConfirm;
+
+      const bullFlip = state.settings.useFlip && state.flipLevelSup && state.flipSupAge >= 1 && state.flipSupAge <= 16 &&
+        cur.low <= state.flipLevelSup + buf && cur.close > state.flipLevelSup && bullConfirm;
+      const bearFlip = state.settings.useFlip && state.flipLevelRes && state.flipResAge >= 1 && state.flipResAge <= 16 &&
+        cur.high >= state.flipLevelRes - buf && cur.close < state.flipLevelRes && bearConfirm;
+
+      const allowLong = !state.settings.useHtfFilter || htfState >= 0;
+      const allowShort = !state.settings.useHtfFilter || htfState <= 0;
+
+      if (allowLong && sslSweep) return { side: 'LONG', setup: state.analysis.isEQL ? 'EQL/SSL Sweep' : 'SSL Sweep' };
+      if (allowShort && bslSweep) return { side: 'SHORT', setup: state.analysis.isEQH ? 'EQH/BSL Sweep' : 'BSL Sweep' };
+      if (allowLong && bullFlip) return { side: 'LONG', setup: 'S/R Flip Long' };
+      if (allowShort && bearFlip) return { side: 'SHORT', setup: 'S/R Flip Short' };
+      return null;
+    }
+
+    // =========================================================================
+    // TRADING EXECUTION & CIRCUIT BREAKERS
+    // =========================================================================
+    function isDailyLimitHit() {
+      const dayPnLPct = ((state.equity - state.dayStartEquity) / state.dayStartEquity) * 100;
+      return dayPnLPct <= -state.settings.dailyLossLimit;
+    }
+    function isWeeklyLimitHit() {
+      const wkPnLPct = ((state.equity - state.weekStartEquity) / state.weekStartEquity) * 100;
+      return wkPnLPct <= -state.settings.weeklyLossLimit;
+    }
+    function getMarkPrice(lastPrice) {
+      // Slight fair-value offset to demonstrate Mark Price vs Last Price liquidation mechanics
+      const offset = (state.analysis.atr || lastPrice * 0.002) * 0.06;
+      return lastPrice + (Math.sin(state.tickCount * 0.7) * offset);
+    }
+
+    function openTrade(side, setup = 'Manual') {
+      if (state.activePos) {
+        showToast('Close the active position before opening a new one.', 'warn');
+        return;
+      }
+      if (isWeeklyLimitHit()) {
+        showToast(`Weekly loss limit (-${state.settings.weeklyLossLimit}%) hit. Bot paused.`, 'danger');
+        return;
+      }
+      if (isDailyLimitHit()) {
+        showToast(`Daily loss limit (-${state.settings.dailyLossLimit}%) hit. Trading paused.`, 'danger');
+        return;
+      }
+      if (setup !== 'Manual' && state.tradesToday >= state.settings.maxDailyTrades) {
+        return;
+      }
+
+      const cur = state.candles[state.candles.length - 1];
+      const atr = state.analysis.atr || cur.close * 0.004;
+      const slip = cur.close * (state.settings.slippagePct / 100);
+      const entry = side === 'LONG' ? cur.close + slip : cur.close - slip;
+      const slDist = Math.max(atr * 1.4, entry * 0.003);
+      const sl = side === 'LONG' ? entry - slDist : entry + slDist;
+      const tp1 = side === 'LONG' ? entry + slDist * state.settings.tp1RR : entry - slDist * state.settings.tp1RR;
+      const tp2 = side === 'LONG' ? entry + slDist * state.settings.tp2RR : entry - slDist * state.settings.tp2RR;
+
+      const riskUsd = state.equity * (state.settings.riskPct / 100);
+      const rawQty = riskUsd / slDist;
+      const maxQty = (state.equity * state.settings.maxLeverage) / entry;
+      const qty = Math.min(rawQty, maxQty);
+      if (qty <= 0) return;
+
+      const openFee = qty * entry * (state.settings.feePct / 100);
+      state.equity -= openFee;
+      state.totalFees += openFee;
+      state.tradesToday++;
+
+      const lev = state.settings.maxLeverage;
+      const isoMargin = (qty * entry) / lev;
+      const maintRate = 0.005; // 0.5% maintenance margin
+      const liqPrice = side === 'LONG'
+        ? entry * (1 - (1 / lev) + maintRate)
+        : entry * (1 + (1 / lev) - maintRate);
+
+      state.activePos = {
+        coin: state.coin,
+        side,
+        setup,
+        entry,
+        sl,
+        tp1,
+        tp2,
+        qty,
+        origQty: qty,
+        isoMargin,
+        liqPrice,
+        fundingPaid: 0,
+        tp1Hit: false,
+        openFee,
+        openTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+
+      state.lastSignalText = `${side} (${setup})`;
+      state.signalMarker = { text: `${side} • ${setup}`, side };
+      addActivity(`Opened ${side} ${state.coin} @ ${fmtPrice(entry)} (${setup})`, side === 'LONG' ? 'emerald' : 'rose');
+      playBeep('entry');
+      saveState();
+      showToast(`Paper ${side} opened on ${state.coin} (${setup})`, side === 'LONG' ? 'success' : 'danger');
+      renderAll();
+    }
+
+    function realizeSlice(pos, exitPrice, sliceQty, reason) {
+      const slip = exitPrice * (state.settings.slippagePct / 100);
+      const fill = pos.side === 'LONG' ? exitPrice - slip : exitPrice + slip;
+      const gross = pos.side === 'LONG' ? (fill - pos.entry) * sliceQty : (pos.entry - fill) * sliceQty;
+      const closeFee = sliceQty * fill * (state.settings.feePct / 100);
+      const net = gross - closeFee;
+      state.equity += net;
+      state.totalFees += closeFee;
+
+      if (state.equity > state.peakEquity) state.peakEquity = state.equity;
+      const dd = ((state.peakEquity - state.equity) / state.peakEquity) * 100;
+      if (dd > state.maxDrawdownPct) state.maxDrawdownPct = dd;
+
+      const ratio = sliceQty / pos.origQty;
+      const entryFeeShare = pos.openFee * ratio;
+      const fundingShare = (pos.fundingPaid || 0) * ratio;
+      state.trades.unshift({
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        coin: pos.coin,
+        side: pos.side,
+        setup: `${pos.setup} • ${reason}`,
+        entry: pos.entry,
+        exit: fill,
+        qty: sliceQty,
+        fees: entryFeeShare + closeFee,
+        funding: fundingShare,
+        netPnl: net - entryFeeShare - fundingShare
+      });
+
+      state.equityHistory.push(Number(state.equity.toFixed(2)));
+      if (state.equityHistory.length > 60) state.equityHistory.shift();
+
+      const tone = net >= 0 ? 'emerald' : 'rose';
+      playBeep(net >= 0 ? 'win' : 'loss');
+      saveState();
+      addActivity(`Closed ${reason}: ${pos.side} ${fmtUsd(net)}`, tone);
+      updateEquityChart();
+    }
+
+    function checkActivePosition(candle) {
+      const p = state.activePos;
+      if (!p) return;
+
+      // Apply 8-hour simulated funding every 32 ticks (15m x 32 = 8h)
+      if (state.tickCount % 32 === 0) {
+        const notional = p.qty * candle.close;
+        const rate = state.settings.fundingRatePct / 100;
+        const fee = p.side === 'LONG' ? notional * rate : -notional * rate;
+        state.equity -= fee;
+        state.totalFunding += fee;
+        p.fundingPaid = (p.fundingPaid || 0) + fee;
+        addActivity(`8H Funding ${fee >= 0 ? 'charged' : 'credited'}: ${fmtUsd(Math.abs(fee))}`, 'amber');
+      }
+
+      // Mark Price vs Last Price Liquidation Check (Isolated Margin)
+      const markPrice = getMarkPrice(candle.close);
+      if ((p.side === 'LONG' && markPrice <= p.liqPrice) || (p.side === 'SHORT' && markPrice >= p.liqPrice)) {
+        realizeSlice(p, p.liqPrice, p.qty, 'LIQUIDATED (Mark)');
+        state.activePos = null;
+        showToast(`Position LIQUIDATED at Mark Price ${fmtPrice(markPrice)}!`, 'danger');
+        return;
+      }
+
+      if (p.side === 'LONG') {
+        if (candle.low <= p.sl) {
+          realizeSlice(p, p.sl, p.qty, 'SL');
+          state.activePos = null;
+          showToast(`LONG Stop-Loss hit on ${p.coin}`, 'danger');
+          return;
+        }
+        if (!p.tp1Hit && candle.high >= p.tp1) {
+          const half = p.qty * 0.5;
+          realizeSlice(p, p.tp1, half, 'TP1 (50%)');
+          p.qty -= half;
+          p.tp1Hit = true;
+          p.sl = p.entry; // Move SL to breakeven after TP1
+          showToast(`TP1 hit! 50% closed & SL moved to breakeven.`, 'success');
+        }
+        if (p.tp1Hit && candle.high >= p.tp2) {
+          realizeSlice(p, p.tp2, p.qty, 'TP2 (Final)');
+          state.activePos = null;
+          showToast(`TP2 target hit on ${p.coin}!`, 'success');
+        }
+      } else {
+        if (candle.high >= p.sl) {
+          realizeSlice(p, p.sl, p.qty, 'SL');
+          state.activePos = null;
+          showToast(`SHORT Stop-Loss hit on ${p.coin}`, 'danger');
+          return;
+        }
+        if (!p.tp1Hit && candle.low <= p.tp1) {
+          const half = p.qty * 0.5;
+          realizeSlice(p, p.tp1, half, 'TP1 (50%)');
+          p.qty -= half;
+          p.tp1Hit = true;
+          p.sl = p.entry;
+          showToast(`TP1 hit! 50% closed & SL moved to breakeven.`, 'success');
+        }
+        if (p.tp1Hit && candle.low <= p.tp2) {
+          realizeSlice(p, p.tp2, p.qty, 'TP2 (Final)');
+          state.activePos = null;
+          showToast(`TP2 target hit on ${p.coin}!`, 'success');
+        }
+      }
+    }
+
+    async function pollBinanceLatest() {
+      const tfMap = { '15m': '15m', '1H': '1h', '4H': '4h' };
+      try {
+        const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${state.coin}&interval=${tfMap[state.tf] || '15m'}&limit=65`);
+        if (!res.ok) return;
+        const raw = await res.json();
+        if (Array.isArray(raw) && raw.length >= 20) {
+          state.candles = raw.map(k => ({
+            open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]), ts: k[0]
+          }));
+        }
+      } catch (_) {}
+    }
+
+    function stepSimulation() {
+      if (!state.runningFeed) return;
+      state.tickCount++;
+      if (state.dataMode === 'binance') {
+        if (state.tickCount % 4 === 0) pollBinanceLatest();
+      } else {
+        const prev = state.candles[state.candles.length - 1];
+        const next = makeNextCandle(prev.close);
+        state.candles.push(next);
+        if (state.candles.length > 75) state.candles.shift();
+      }
+      const next = state.candles[state.candles.length - 1];
+
+      checkPendingOrders(next);
+      checkActivePosition(next);
+      const signal = analyzeMarket();
+
+      if (state.autoBot && !state.activePos && signal) {
+        openTrade(signal.side, signal.setup);
+      }
+
+      // Auto-roll "new day" every 96 simulated ticks & "new week" every 672 ticks
+      if (state.tickCount % 96 === 0) {
+        state.dayStartEquity = state.equity;
+        state.tradesToday = 0;
+        addActivity('New simulated trading day started. Daily limits reset.', 'cyan');
+      }
+      if (state.tickCount % 672 === 0) {
+        state.weekStartEquity = state.equity;
+        addActivity('New simulated trading week started. Weekly limit reset.', 'cyan');
+      }
+
+      renderAll();
+    }
+
+    function restartTimer() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = setInterval(stepSimulation, state.tickMs);
+    }
+
+    // =========================================================================
+    // CANVAS CANDLESTICK CHART
+    // =========================================================================
+    function drawCandleChart() {
+      const canvas = document.getElementById('candle-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 10, padR = 72, padT = 18, padB = 22;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      ctx.clearRect(0, 0, W, H);
+      const cs = state.candles;
+      if (!cs.length) return;
+
+      let minP = Math.min(...cs.map(c => c.low));
+      let maxP = Math.max(...cs.map(c => c.high));
+      if (state.activePos) {
+        minP = Math.min(minP, state.activePos.sl, state.activePos.tp2);
+        maxP = Math.max(maxP, state.activePos.sl, state.activePos.tp2);
+      }
+      const span = Math.max(maxP - minP, 1e-6);
+      minP -= span * 0.08;
+      maxP += span * 0.08;
+      const yOf = p => padT + ((maxP - p) / (maxP - minP)) * plotH;
+
+      // Grid lines & right price axis
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 5; i++) {
+        const y = padT + (plotH / 5) * i;
+        const p = maxP - ((maxP - minP) / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+        ctx.fillText(p.toFixed(COINS[state.coin].decimals), W - padR + 6, y + 3);
+      }
+
+      // S/R Zones
+      const a = state.analysis;
+      if (a.resHigh && a.resLow) {
+        const y1 = yOf(a.resHigh), y2 = yOf(a.resLow);
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+        ctx.fillRect(padL, y1, plotW, Math.max(2, y2 - y1));
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(padL, (y1 + y2) / 2); ctx.lineTo(W - padR, (y1 + y2) / 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (a.supHigh && a.supLow) {
+        const y1 = yOf(a.supHigh), y2 = yOf(a.supLow);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.fillRect(padL, y1, plotW, Math.max(2, y2 - y1));
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(padL, (y1 + y2) / 2); ctx.lineTo(W - padR, (y1 + y2) / 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Candles
+      const step = plotW / cs.length;
+      const bodyW = Math.max(2.5, step * 0.62);
+      cs.forEach((c, i) => {
+        const x = padL + i * step + step / 2;
+        const bull = c.close >= c.open;
+        const col = bull ? '#10b981' : '#f43f5e';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, yOf(c.high));
+        ctx.lineTo(x, yOf(c.low));
+        ctx.stroke();
+
+        const yTop = yOf(Math.max(c.open, c.close));
+        const yBot = yOf(Math.min(c.open, c.close));
+        ctx.fillStyle = col;
+        ctx.fillRect(x - bodyW / 2, yTop, bodyW, Math.max(1.5, yBot - yTop));
+      });
+
+      // Swing markers
+      a.swings.forEach(s => {
+        const x = padL + s.idx * step + step / 2;
+        const y = s.type === 'H' ? yOf(s.price) - 8 : yOf(s.price) + 12;
+        ctx.fillStyle = s.type === 'H' ? '#fb7185' : '#34d399';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.type === 'H' ? 'SH' : 'SL', x, y);
+      });
+      ctx.textAlign = 'left';
+
+      // Historical Key Levels (subtle dotted lines)
+      state.keyLevels.forEach(lvl => {
+        if (lvl.price >= minP && lvl.price <= maxP) {
+          const y = yOf(lvl.price);
+          ctx.strokeStyle = lvl.type.includes('Support') || lvl.type.includes('SSL') ? 'rgba(52, 211, 153, 0.28)' : 'rgba(251, 113, 133, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 4]);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // Active Position Lines
+      if (state.activePos) {
+        const drawLvl = (price, color, label) => {
+          const y = yOf(price);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 3]);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = color;
+          ctx.fillRect(W - padR, y - 8, 68, 16);
+          ctx.fillStyle = '#070b14';
+          ctx.font = 'bold 9px Inter, sans-serif';
+          ctx.fillText(label, W - padR + 4, y + 3);
+        };
+        drawLvl(state.activePos.entry, '#22d3ee', 'ENTRY');
+        drawLvl(state.activePos.sl, '#fb7185', 'SL');
+        if (!state.activePos.tp1Hit) drawLvl(state.activePos.tp1, '#86efac', 'TP1');
+        drawLvl(state.activePos.tp2, '#10b981', 'TP2');
+        if (state.activePos.liqPrice >= minP && state.activePos.liqPrice <= maxP) {
+          drawLvl(state.activePos.liqPrice, '#f59e0b', 'LIQ');
+        }
+      }
+
+      // Current price line
+      const lastP = cs[cs.length - 1].close;
+      const ly = yOf(lastP);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(W - padR, ly); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(W - padR, ly - 9, 68, 18);
+      ctx.fillStyle = '#070b14';
+      ctx.font = 'bold 9.5px Inter, sans-serif';
+      ctx.fillText(lastP.toFixed(COINS[state.coin].decimals), W - padR + 4, ly + 3);
+    }
+
+    // =========================================================================
+    // EQUITY CURVE (CHART.JS)
+    // =========================================================================
+    function initEquityChart() {
+      const ctx = document.getElementById('equity-chart').getContext('2d');
+      equityChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: state.equityHistory.map((_, i) => i === 0 ? 'Start' : `T${i}`),
+          datasets: [{
+            label: 'Equity ($)',
+            data: state.equityHistory,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            fill: true,
+            tension: 0.35,
+            borderWidth: 2,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: { label: c => ` $${Number(c.parsed.y).toFixed(2)}` }
+            }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(51,65,85,0.25)' }, ticks: { color: '#64748b', font: { size: 10 } } },
+            y: { grid: { color: 'rgba(51,65,85,0.25)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => `$${v}` } }
+          }
+        }
+      });
+    }
+
+    function updateEquityChart() {
+      if (!equityChart) return;
+      equityChart.data.labels = state.equityHistory.map((_, i) => i === 0 ? 'Start' : `T${i}`);
+      equityChart.data.datasets[0].data = state.equityHistory;
+      const isUp = state.equity >= state.initialEquity;
+      equityChart.data.datasets[0].borderColor = isUp ? '#10b981' : '#f43f5e';
+      equityChart.data.datasets[0].backgroundColor = isUp ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.12)';
+      equityChart.update('none');
+    }
+
+    // =========================================================================
+    // RENDER UI
+    // =========================================================================
+    function renderAll() {
+      const cur = state.candles[state.candles.length - 1];
+      const netPnL = state.equity - state.initialEquity;
+      const dayPnLPct = ((state.equity - state.dayStartEquity) / state.dayStartEquity) * 100;
+      const wins = state.trades.filter(t => t.netPnl > 0).length;
+      const losses = state.trades.length - wins;
+      const wr = state.trades.length ? (wins / state.trades.length) * 100 : 0;
+
+      document.getElementById('kpi-equity').textContent = fmtUsd(state.equity);
+      document.getElementById('kpi-equity-sub').textContent = `Start: ${fmtUsd(state.initialEquity)}`;
+      const pnlEl = document.getElementById('kpi-netpnl');
+      pnlEl.textContent = (netPnL >= 0 ? '+' : '') + fmtUsd(netPnL);
+      pnlEl.className = `mt-1 text-lg sm:text-xl font-bold tabular-nums ${netPnL >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      const grossWin = state.trades.filter(t => t.netPnl > 0).reduce((s, t) => s + t.netPnl, 0);
+      const grossLoss = Math.abs(state.trades.filter(t => t.netPnl < 0).reduce((s, t) => s + t.netPnl, 0));
+      const pf = grossLoss > 0 ? (grossWin / grossLoss).toFixed(2) : (grossWin > 0 ? '∞' : '0.00');
+      document.getElementById('kpi-fees-sub').textContent = `Fees: ${fmtUsd(state.totalFees)} • Fund: ${fmtUsd(state.totalFunding)}`;
+
+      document.getElementById('kpi-winrate').textContent = `${wr.toFixed(1)}%`;
+      document.getElementById('kpi-winrate-sub').textContent = `${wins}W / ${losses}L • PF: ${pf}`;
+
+      const dayEl = document.getElementById('kpi-daily-pnl');
+      dayEl.textContent = `${dayPnLPct >= 0 ? '+' : ''}${dayPnLPct.toFixed(2)}%`;
+      dayEl.className = `mt-1 text-lg sm:text-xl font-bold tabular-nums ${dayPnLPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      const lossUsed = Math.max(0, Math.min(100, (-dayPnLPct / state.settings.dailyLossLimit) * 100));
+      const bar = document.getElementById('daily-limit-bar');
+      bar.style.width = `${lossUsed}%`;
+      bar.className = `h-full rounded-full transition-all ${lossUsed > 80 ? 'bg-rose-500' : lossUsed > 40 ? 'bg-amber-400' : 'bg-emerald-500'}`;
+      const wkPct = ((state.equity - state.weekStartEquity) / state.weekStartEquity) * 100;
+      document.getElementById('kpi-daily-sub').textContent = `Day: -${state.settings.dailyLossLimit}% • Wk: ${wkPct.toFixed(1)}%/-${state.settings.weeklyLossLimit}% • ${state.tradesToday}/${state.settings.maxDailyTrades}`;
+
+      const badge = document.getElementById('kpi-status-badge');
+      const limitHit = isDailyLimitHit() || isWeeklyLimitHit();
+      if (limitHit) {
+        badge.className = 'mt-1 inline-flex items-center gap-1.5 rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-bold text-rose-300';
+        badge.innerHTML = '<span class="h-2 w-2 rounded-full bg-rose-400"></span><span>LIMIT HIT</span>';
+      } else if (state.autoBot) {
+        badge.className = 'mt-1 inline-flex items-center gap-1.5 rounded-md bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-300';
+        badge.innerHTML = '<span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span><span>AUTO-BOT ON</span>';
+      } else {
+        badge.className = 'mt-1 inline-flex items-center gap-1.5 rounded-md bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300';
+        badge.innerHTML = '<span class="h-2 w-2 rounded-full bg-slate-400"></span><span>MANUAL</span>';
+      }
+
+      const htfText = state.analysis.htfState === 1 ? 'BULLISH' : state.analysis.htfState === -1 ? 'BEARISH' : 'RANGE';
+      const htfCls = state.analysis.htfState === 1 ? 'text-emerald-400' : state.analysis.htfState === -1 ? 'text-rose-400' : 'text-amber-300';
+      const ltfText = state.analysis.ltfState === 1 ? 'BULLISH' : state.analysis.ltfState === -1 ? 'BEARISH' : 'RANGE';
+      const ltfCls = state.analysis.ltfState === 1 ? 'text-emerald-400' : state.analysis.ltfState === -1 ? 'text-rose-400' : 'text-amber-300';
+
+      document.getElementById('kpi-htf-sub').innerHTML = `HTF (1H): <span class="font-semibold ${htfCls}">${htfText}</span>`;
+      document.getElementById('chart-pair').textContent = state.coin;
+      document.getElementById('chart-tf-badge').textContent = state.tf;
+      if (cur) {
+        const pEl = document.getElementById('chart-price');
+        pEl.textContent = fmtPrice(cur.close);
+        pEl.className = `text-lg sm:text-xl font-extrabold tabular-nums ${cur.close >= cur.open ? 'text-emerald-400' : 'text-rose-400'}`;
+      }
+
+      const bStruct = document.getElementById('badge-structure');
+      bStruct.textContent = `LTF: ${ltfText}`;
+      bStruct.className = `rounded-md border border-slate-700 bg-surface-800 px-2 py-1 font-semibold ${ltfCls}`;
+      const bHtf = document.getElementById('badge-htf');
+      bHtf.textContent = `HTF: ${htfText}`;
+      bHtf.className = `rounded-md border border-slate-700 bg-surface-800 px-2 py-1 font-semibold ${htfCls}`;
+      document.getElementById('badge-candle').textContent = `Candle: ${state.analysis.candleLabel}`;
+      const liqText = state.analysis.isEQH ? 'EQH (BSL)' : state.analysis.isEQL ? 'EQL (SSL)' : 'Normal';
+      document.getElementById('badge-liq').textContent = `Liq: ${liqText}`;
+      document.getElementById('tab-levels-count').textContent = state.keyLevels.length;
+
+      document.getElementById('sig-res').textContent = state.analysis.lastSH ? fmtPrice(state.analysis.lastSH) : '—';
+      document.getElementById('sig-sup').textContent = state.analysis.lastSL ? fmtPrice(state.analysis.lastSL) : '—';
+      document.getElementById('sig-atr').textContent = state.analysis.atr ? fmtPrice(state.analysis.atr) : '—';
+      document.getElementById('sig-last').textContent = state.lastSignalText;
+      document.getElementById('equity-dd').textContent = `Max DD: ${state.maxDrawdownPct.toFixed(2)}%`;
+      document.getElementById('tab-trade-count').textContent = state.trades.length;
+      document.getElementById('manual-risk-label').textContent = `${state.settings.riskPct.toFixed(2)}%`;
+
+      // Active Position Card
+      const p = state.activePos;
+      if (!p) {
+        document.getElementById('pos-empty').classList.remove('hidden');
+        document.getElementById('pos-details').classList.add('hidden');
+        document.getElementById('pos-badge').textContent = 'NO POSITION';
+        document.getElementById('pos-badge').className = 'rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-400';
+      } else {
+        document.getElementById('pos-empty').classList.add('hidden');
+        document.getElementById('pos-details').classList.remove('hidden');
+        const upnl = p.side === 'LONG' ? (cur.close - p.entry) * p.qty : (p.entry - cur.close) * p.qty;
+        document.getElementById('pos-badge').textContent = p.tp1Hit ? 'TP1 HIT • BE SL' : 'OPEN';
+        document.getElementById('pos-badge').className = 'rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold text-cyan-300';
+        const sideEl = document.getElementById('pos-side');
+        sideEl.textContent = p.side;
+        sideEl.className = `rounded px-1.5 py-0.5 text-[10px] font-bold ${p.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`;
+        document.getElementById('pos-coin').textContent = p.coin;
+        document.getElementById('pos-setup').textContent = p.setup;
+        document.getElementById('pos-qty').textContent = `Qty: ${p.qty.toFixed(4)} (${fmtUsd(p.qty * cur.close)})`;
+        const uEl = document.getElementById('pos-upnl');
+        uEl.textContent = (upnl >= 0 ? '+' : '') + fmtUsd(upnl);
+        uEl.className = `text-base font-extrabold tabular-nums ${upnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        document.getElementById('pos-entry').textContent = fmtPrice(p.entry);
+        document.getElementById('pos-sl').textContent = fmtPrice(p.sl);
+        document.getElementById('pos-tp1').textContent = fmtPrice(p.tp1);
+        document.getElementById('pos-tp2').textContent = fmtPrice(p.tp2);
+        document.getElementById('pos-mark').textContent = fmtPrice(getMarkPrice(cur.close));
+        document.getElementById('pos-liq').textContent = fmtPrice(p.liqPrice);
+        document.getElementById('pos-margin').textContent = `Margin (Iso ${state.settings.maxLeverage}x): ${fmtUsd(p.isoMargin || 0)}`;
+        document.getElementById('pos-funding').textContent = `Funding Paid: ${fmtUsd(p.fundingPaid || 0)}`;
+      }
+
+      // Trade Log, Analytics, Pending Orders & Scanner
+      updateScanner();
+      renderPendingOrders();
+      renderSetupAnalytics();
+      renderTradeLog();
+      drawCandleChart();
+    }
+
+    function renderTradeLog() {
+      const body = document.getElementById('trade-log-body');
+      const filtered = state.trades.filter(t => {
+        if (state.logFilter === 'win') return t.netPnl > 0;
+        if (state.logFilter === 'loss') return t.netPnl <= 0;
+        return true;
+      });
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="10" class="px-3 py-8 text-center text-slate-500">No matching trades yet.</td></tr>';
+        return;
+      }
+      body.innerHTML = filtered.map(t => `
+        <tr class="hover:bg-surface-800/50">
+          <td class="px-3 py-2 text-slate-400">${t.time}</td>
+          <td class="px-3 py-2 font-semibold text-white">${t.coin}</td>
+          <td class="px-3 py-2"><span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${t.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${t.side}</span></td>
+          <td class="px-3 py-2 text-slate-300">${t.setup}</td>
+          <td class="px-3 py-2 text-right text-slate-300">${fmtPrice(t.entry)}</td>
+          <td class="px-3 py-2 text-right text-slate-300">${fmtPrice(t.exit)}</td>
+          <td class="px-3 py-2 text-right text-slate-400">${t.qty.toFixed(4)}</td>
+          <td class="px-3 py-2 text-right text-amber-300">${fmtUsd(t.fees)}</td>
+          <td class="px-3 py-2 text-right text-cyan-300">${fmtUsd(t.funding || 0)}</td>
+          <td class="px-3 py-2 text-right font-bold ${t.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${t.netPnl >= 0 ? '+' : ''}${fmtUsd(t.netPnl)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // CALCULATOR
+    // =========================================================================
+    function updateCalculator() {
+      const bal = Number(document.getElementById('calc-balance').value) || 0;
+      const riskPct = Number(document.getElementById('calc-risk').value) || 0;
+      const entry = Number(document.getElementById('calc-entry').value) || 0;
+      const sl = Number(document.getElementById('calc-sl').value) || 0;
+      const tp = Number(document.getElementById('calc-tp').value) || 0;
+      const lev = Math.max(1, Number(document.getElementById('calc-lev').value) || 1);
+
+      const riskUsd = bal * (riskPct / 100);
+      const slDist = Math.abs(entry - sl);
+      const tpDist = Math.abs(tp - entry);
+      const warn = document.getElementById('calc-warning');
+
+      if (slDist <= 0 || entry <= 0) {
+        warn.classList.remove('hidden');
+        warn.textContent = 'Entry and Stop-Loss prices must be different positive numbers.';
+        return;
+      }
+      warn.classList.add('hidden');
+
+      const units = riskUsd / slDist;
+      const notional = units * entry;
+      const margin = notional / lev;
+      const rr = tpDist / slDist;
+      const grossProfit = units * tpDist;
+      const roundtripFees = notional * 0.001;
+      const netProfit = grossProfit - roundtripFees;
+
+      document.getElementById('res-risk-usd').textContent = fmtUsd(riskUsd);
+      document.getElementById('res-units').textContent = units.toFixed(4);
+      document.getElementById('res-notional').textContent = fmtUsd(notional);
+      document.getElementById('res-margin').textContent = fmtUsd(margin);
+      document.getElementById('res-rr').textContent = `1 : ${rr.toFixed(2)}`;
+      document.getElementById('res-netprofit').textContent = fmtUsd(netProfit);
+
+      if (margin > bal) {
+        warn.classList.remove('hidden');
+        warn.textContent = `Required margin (${fmtUsd(margin)}) exceeds your account balance. Lower position size or tighten SL (do not blindly raise leverage!).`;
+      } else if (rr < 1.5) {
+        warn.classList.remove('hidden');
+        warn.textContent = `Low Risk:Reward (1:${rr.toFixed(2)}). Aim for at least 1:2 per your Week 4 rules.`;
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.nav-tab').forEach(b => {
+          b.className = 'nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap';
+        });
+        btn.className = 'nav-tab flex items-center gap-1.5 border-b-2 border-emerald-400 px-3 py-2 text-xs font-semibold text-emerald-400 whitespace-nowrap';
+        ['overview', 'journal', 'levels', 'calculator', 'settings'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        });
+        if (tab === 'overview') drawCandleChart();
+        if (tab === 'calculator') updateCalculator();
+      });
+    });
+
+    document.getElementById('coin-select').addEventListener('change', e => {
+      state.coin = e.target.value;
+      if (state.activePos) {
+        showToast('Switched chart pair. Previous open trade was closed at market.', 'warn');
+        realizeSlice(state.activePos, state.candles[state.candles.length - 1].close, state.activePos.qty, 'Pair Switch');
+        state.activePos = null;
+      }
+      seedCandles();
+      addActivity(`Switched pair to ${state.coin} (${state.tf})`, 'cyan');
+      renderAll();
+    });
+
+    document.querySelectorAll('.tf-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tf = btn.dataset.tf;
+        document.querySelectorAll('.tf-btn').forEach(b => {
+          b.className = 'tf-btn rounded-md px-2 py-1 font-semibold text-slate-300 hover:text-white transition';
+        });
+        btn.className = 'tf-btn rounded-md px-2 py-1 font-semibold bg-emerald-500 text-slate-950 transition';
+        seedCandles();
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tickMs = Number(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn rounded px-2 py-1 bg-surface-800 text-slate-300 hover:bg-surface-700 font-semibold';
+        });
+        btn.className = 'speed-btn rounded px-2 py-1 bg-emerald-500 text-slate-950 font-bold';
+        restartTimer();
+      });
+    });
+
+    document.getElementById('toggle-bot-btn').addEventListener('click', () => {
+      state.autoBot = !state.autoBot;
+      const btn = document.getElementById('toggle-bot-btn');
+      if (state.autoBot) {
+        btn.className = 'inline-flex items-center gap-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 px-3 py-1.5 text-xs font-bold text-white transition';
+        btn.innerHTML = '<i data-lucide="square" class="h-3.5 w-3.5"></i><span>Stop Auto-Bot</span>';
+        addActivity('Auto-Bot ACTIVATED (scanning sweeps & S/R flips).', 'emerald');
+        showToast('Auto-Bot started! Watching for valid setups.', 'success');
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition';
+        btn.innerHTML = '<i data-lucide="play" class="h-3.5 w-3.5"></i><span>Start Auto-Bot</span>';
+        addActivity('Auto-Bot paused.', 'amber');
+        showToast('Auto-Bot paused.', 'warn');
+      }
+      lucide.createIcons();
+      renderAll();
+    });
+
+    document.getElementById('pause-feed-btn').addEventListener('click', () => {
+      state.runningFeed = !state.runningFeed;
+      const btn = document.getElementById('pause-feed-btn');
+      btn.innerHTML = state.runningFeed
+        ? '<i data-lucide="pause" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Live Feed</span>'
+        : '<i data-lucide="play" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Paused</span>';
+      lucide.createIcons();
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      state.equity = state.initialEquity;
+      state.dayStartEquity = state.initialEquity;
+      state.weekStartEquity = state.initialEquity;
+      state.peakEquity = state.initialEquity;
+      state.maxDrawdownPct = 0;
+      state.totalFees = 0;
+      state.totalFunding = 0;
+      state.tradesToday = 0;
+      state.trades = [];
+      state.pendingOrders = [];
+      state.equityHistory = [state.initialEquity];
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      state.activePos = null;
+      state.lastSignalText = 'Waiting…';
+      seedCandles();
+      updateEquityChart();
+      document.getElementById('activity-log').innerHTML = '';
+      addActivity('Paper account reset to $1,000.00.', 'cyan');
+      showToast('Account & trade log reset.', 'info');
+      renderAll();
+    });
+
+    document.querySelectorAll('.otype-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.orderType = btn.dataset.otype;
+        document.querySelectorAll('.otype-btn').forEach(b => {
+          b.className = 'otype-btn flex-1 rounded-md py-1 font-semibold text-slate-400 hover:text-white';
+        });
+        btn.className = 'otype-btn flex-1 rounded-md py-1 font-bold bg-emerald-500 text-slate-950';
+        const wrap = document.getElementById('order-trigger-wrap');
+        wrap.classList.toggle('hidden', state.orderType === 'MARKET');
+        if (state.orderType !== 'MARKET' && state.candles.length) {
+          document.getElementById('order-trigger-price').value = state.candles[state.candles.length - 1].close.toFixed(COINS[state.coin].decimals);
+        }
+      });
+    });
+
+    function placeManualOrder(side) {
+      if (state.orderType === 'MARKET') {
+        openTrade(side, 'Manual');
+        return;
+      }
+      const trigger = Number(document.getElementById('order-trigger-price').value);
+      if (!trigger || trigger <= 0) {
+        showToast('Please enter a valid trigger / limit price.', 'warn');
+        return;
+      }
+      state.pendingOrders.push({ coin: state.coin, side, type: state.orderType, trigger });
+      saveState();
+      renderPendingOrders();
+      addActivity(`Placed ${state.orderType} ${side} order on ${state.coin} @ ${fmtPrice(trigger)}`, 'cyan');
+      showToast(`Pending ${state.orderType} ${side} order placed!`, 'info');
+    }
+
+    document.getElementById('manual-long-btn').addEventListener('click', () => placeManualOrder('LONG'));
+    document.getElementById('manual-short-btn').addEventListener('click', () => placeManualOrder('SHORT'));
+
+    document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('sound-toggle-btn');
+      btn.className = `inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 hover:bg-surface-700 px-2.5 py-1.5 text-xs font-medium transition ${state.soundEnabled ? 'text-emerald-300' : 'text-slate-500'}`;
+      btn.innerHTML = `<i data-lucide="${state.soundEnabled ? 'volume-2' : 'volume-x'}" class="h-3.5 w-3.5"></i>`;
+      lucide.createIcons();
+      saveState();
+      showToast(state.soundEnabled ? 'Trade alert sound ON' : 'Trade alert sound muted', 'info');
+    });
+    document.getElementById('close-pos-btn').addEventListener('click', () => {
+      if (!state.activePos) return;
+      const cur = state.candles[state.candles.length - 1];
+      realizeSlice(state.activePos, cur.close, state.activePos.qty, 'Manual Close');
+      state.activePos = null;
+      showToast('Position closed at market.', 'info');
+      renderAll();
+    });
+
+    document.querySelectorAll('.log-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.logFilter = btn.dataset.filter;
+        document.querySelectorAll('.log-filter-btn').forEach(b => {
+          b.className = 'log-filter-btn rounded-md px-2.5 py-1 font-semibold text-slate-300 hover:text-white';
+        });
+        btn.className = 'log-filter-btn rounded-md px-2.5 py-1 font-semibold bg-emerald-500 text-slate-950';
+        renderTradeLog();
+      });
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      if (!state.trades.length) { showToast('No trades to export yet.', 'warn'); return; }
+      const headers = ['Time','Pair','Side','Setup','Entry','Exit','Qty','Fees','Funding','NetPnL'];
+      const rows = state.trades.map(t => [t.time, t.coin, t.side, `"${t.setup}"`, t.entry, t.exit, t.qty.toFixed(4), t.fees.toFixed(4), (t.funding || 0).toFixed(4), t.netPnl.toFixed(2)].join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `paper_trades_${state.coin}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('CSV trade log downloaded!', 'success');
+    });
+
+    ['calc-balance','calc-risk','calc-entry','calc-sl','calc-tp','calc-lev'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateCalculator);
+    });
+
+    document.getElementById('save-settings-btn').addEventListener('click', () => {
+      state.settings.riskPct = Math.max(0.25, Math.min(2.0, Number(document.getElementById('set-risk').value) || 1.0));
+      state.settings.maxLeverage = Math.max(1, Math.min(20, Number(document.getElementById('set-lev').value) || 5));
+      state.settings.tp1RR = Math.max(1.0, Number(document.getElementById('set-tp1').value) || 2.0);
+      state.settings.tp2RR = Math.max(1.5, Number(document.getElementById('set-tp2').value) || 3.0);
+      state.settings.dailyLossLimit = Math.max(1.0, Number(document.getElementById('set-daily-loss').value) || 3.0);
+      state.settings.weeklyLossLimit = Math.max(2.0, Number(document.getElementById('set-weekly-loss').value) || 7.0);
+      state.settings.fundingRatePct = Number(document.getElementById('set-funding-rate').value) || 0.01;
+      state.settings.maxDailyTrades = Math.max(1, Number(document.getElementById('set-max-trades').value) || 3);
+      state.settings.useSweep = document.getElementById('set-sweep').checked;
+      state.settings.useFlip = document.getElementById('set-flip').checked;
+      state.settings.useHtfFilter = document.getElementById('set-htf').checked;
+      addActivity(`Settings saved: Risk ${state.settings.riskPct}%, Lev ${state.settings.maxLeverage}x, Daily Limit -${state.settings.dailyLossLimit}%`, 'cyan');
+      saveState();
+      showToast('Strategy settings saved & auto-saved!', 'success');
+      renderAll();
+    });
+
+    window.addEventListener('resize', drawCandleChart);
+
+
+    // =========================================================================
+    // HISTORICAL KEY LEVELS MANAGER (MAX 20 LEVELS)
+    // =========================================================================
+    function renderKeyLevels() {
+      const body = document.getElementById('levels-body');
+      document.getElementById('tab-levels-count').textContent = state.keyLevels.length;
+      if (!state.keyLevels.length) {
+        body.innerHTML = '<tr><td colspan="6" class="px-3 py-6 text-center text-slate-500">No key levels saved yet. Click "Auto-Sync from Chart Swings" or add one above.</td></tr>';
+        return;
+      }
+      body.innerHTML = state.keyLevels.map((l, idx) => `
+        <tr class="hover:bg-surface-800/40">
+          <td class="px-3 py-2 text-slate-500">${idx + 1}</td>
+          <td class="px-3 py-2 text-right font-bold text-white">${fmtPrice(l.price)}</td>
+          <td class="px-3 py-2"><span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${l.type.includes('Support') || l.type.includes('SSL') ? 'bg-emerald-500/20 text-emerald-300' : l.type.includes('Psych') ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'}">${l.type}</span></td>
+          <td class="px-3 py-2 text-slate-300">${l.why}</td>
+          <td class="px-3 py-2 text-slate-400">${l.inv}</td>
+          <td class="px-3 py-2 text-right"><button type="button" data-del-lvl="${idx}" class="del-lvl-btn text-rose-400 hover:text-rose-300 font-semibold">Delete</button></td>
+        </tr>
+      `).join('');
+      body.querySelectorAll('.del-lvl-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          state.keyLevels.splice(Number(b.dataset.delLvl), 1);
+          renderKeyLevels();
+          drawCandleChart();
+        });
+      });
+    }
+
+    function syncLevelsFromSwings() {
+      const { sh, sl } = detectSwings(state.candles, 3);
+      const next = [];
+      sh.slice(-4).forEach(s => next.push({ price: s.price, type: 'Resistance', why: 'Major Swing High reaction', inv: 'Candle close above zone' }));
+      sl.slice(-4).forEach(s => next.push({ price: s.price, type: 'Support', why: 'Major Swing Low bounce', inv: 'Candle close below zone' }));
+      const cur = state.candles[state.candles.length - 1];
+      if (cur) {
+        const step = COINS[state.coin].price >= 1000 ? 1000 : COINS[state.coin].price >= 50 ? 10 : 0.1;
+        const roundLvl = Math.round(cur.close / step) * step;
+        next.push({ price: roundLvl, type: 'Psychological', why: 'Major round number cluster', inv: 'Break & hold past level' });
+      }
+      state.keyLevels = next.slice(0, 20);
+      renderKeyLevels();
+      drawCandleChart();
+    }
+
+    document.getElementById('sync-levels-btn').addEventListener('click', () => {
+      syncLevelsFromSwings();
+      showToast(`Synced ${state.keyLevels.length} key levels from chart swings.`, 'success');
+    });
+
+    document.getElementById('add-level-form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (state.keyLevels.length >= 20) {
+        showToast('Maximum 20 historical levels reached. Remove one first.', 'warn');
+        return;
+      }
+      const price = Number(document.getElementById('lvl-price').value);
+      const type = document.getElementById('lvl-type').value;
+      const why = document.getElementById('lvl-why').value.trim();
+      const inv = document.getElementById('lvl-inv').value.trim();
+      if (!price || price <= 0) return;
+      state.keyLevels.unshift({ price, type, why, inv });
+      e.target.reset();
+      renderKeyLevels();
+      drawCandleChart();
+      showToast(`Added ${type} level at ${fmtPrice(price)}.`, 'success');
+    });
+
+    // Optional Public Binance Klines Fetch (auto fallback to Simulator)
+    async function tryBinanceFeed() {
+      const badge = document.getElementById('feed-mode-badge');
+      const label = document.getElementById('data-source-label');
+      if (state.dataMode === 'binance') {
+        state.dataMode = 'sim';
+        label.textContent = 'Use Binance';
+        badge.className = 'hidden sm:inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300';
+        badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>SNAPSHOT • SIM';
+        showToast('Switched back to simulated market feed.', 'info');
+        return;
+      }
+      const tfMap = { '15m': '15m', '1H': '1h', '4H': '4h' };
+      try {
+        const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${state.coin}&interval=${tfMap[state.tf] || '15m'}&limit=65`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.json();
+        if (!Array.isArray(raw) || raw.length < 20) throw new Error('Bad data');
+        state.candles = raw.map(k => ({
+          open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]), ts: k[0]
+        }));
+        state.dataMode = 'binance';
+        label.textContent = 'Live Binance';
+        badge.className = 'hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300';
+        badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>LIVE BINANCE';
+        analyzeMarket();
+        syncLevelsFromSwings();
+        renderAll();
+        showToast(`Loaded live Binance ${state.coin} (${state.tf}) candles!`, 'success');
+      } catch (err) {
+        state.dataMode = 'sim';
+        label.textContent = 'Use Binance';
+        badge.className = 'hidden sm:inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300';
+        badge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>SNAPSHOT • SIM';
+        addActivity('Using Dec 24, 2026 spot snapshot (live Binance feed blocked in preview).', 'amber');
+      }
+    }
+    document.getElementById('data-source-btn').addEventListener('click', tryBinanceFeed);
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      lucide.createIcons();
+      const restored = loadState();
+      seedCandles();
+      if (!restored || !state.keyLevels.length) syncLevelsFromSwings();
+      else renderKeyLevels();
+      if (restored) {
+        document.getElementById('set-risk').value = state.settings.riskPct;
+        document.getElementById('set-lev').value = state.settings.maxLeverage;
+        document.getElementById('set-tp1').value = state.settings.tp1RR;
+        document.getElementById('set-tp2').value = state.settings.tp2RR;
+        document.getElementById('set-daily-loss').value = state.settings.dailyLossLimit;
+        document.getElementById('set-weekly-loss').value = state.settings.weeklyLossLimit;
+        document.getElementById('set-max-trades').value = state.settings.maxDailyTrades;
+        document.getElementById('set-funding-rate').value = state.settings.fundingRatePct;
+        document.getElementById('set-sweep').checked = state.settings.useSweep;
+        document.getElementById('set-flip').checked = state.settings.useFlip;
+        document.getElementById('set-htf').checked = state.settings.useHtfFilter;
+        addActivity('Restored saved paper account & trade journal from browser storage.', 'emerald');
+      }
+      initEquityChart();
+      updateCalculator();
+      addActivity('Initialized at Dec 24, 2026 spot prices. Checking Binance live API…', 'cyan');
+      renderAll();
+      restartTimer();
+      // Auto-attempt live public Binance klines on load
+      tryBinanceFeed();
+    });
+  </script>
+</body>
+</html>

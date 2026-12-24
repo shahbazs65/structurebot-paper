@@ -1,0 +1,9 @@
+{
+  "name": "StructureBot Paper Trading",
+  "short_name": "StructureBot",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#10b981",
+  "description": "Free Crypto Paper Trading Bot Dashboard (Market Structure, S/R Zones, Liquidity Sweeps, Risk Management)"
+}
