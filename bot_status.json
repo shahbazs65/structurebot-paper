@@ -1,59 +1,59 @@
 {
-  "last_run_utc": "2026-12-25T20:00:52.615595+00:00",
+  "last_run_utc": "2026-12-25T20:15:45.432770+00:00",
   "min_score": 60,
-  "trades_today": 2,
+  "trades_today": 3,
   "max_trades_per_day": 3,
-  "last_signal_taken": null,
+  "last_signal_taken": "SHORT ETH/USDT (BSL Sweep + EMA Pullback, score 75)",
   "coins": [
     {
       "symbol": "BTC/USDT",
-      "price": 49461.85,
+      "price": 49359.28,
       "htf_bias": "BULL",
-      "rsi": 46.1,
-      "rvol": 1.16,
-      "long_score": 50,
-      "short_score": 20,
+      "rsi": 41.5,
+      "rvol": 1.77,
+      "long_score": 40,
+      "short_score": 55,
       "reason": "scanning"
     },
     {
       "symbol": "ETH/USDT",
-      "price": 1577.01,
+      "price": 1574.84,
       "htf_bias": "BULL",
-      "rsi": 48.4,
-      "rvol": 0.49,
-      "long_score": 40,
-      "short_score": 10,
-      "reason": "scanning"
+      "rsi": 45.7,
+      "rvol": 0.57,
+      "long_score": 30,
+      "short_score": 75,
+      "reason": "SHORT (BSL Sweep+EMA Pullback)"
     },
     {
       "symbol": "SOL/USDT",
-      "price": 60.98,
+      "price": 60.89,
       "htf_bias": "BULL",
-      "rsi": 44.1,
-      "rvol": 0.31,
+      "rsi": 41.6,
+      "rvol": 0.19,
       "long_score": 30,
-      "short_score": 20,
+      "short_score": 45,
       "reason": "scanning"
     },
     {
       "symbol": "BNB/USDT",
-      "price": 466.0,
+      "price": 464.4,
       "htf_bias": "BULL",
-      "rsi": 46.6,
-      "rvol": 0.0,
-      "long_score": 40,
-      "short_score": 20,
+      "rsi": 34.4,
+      "rvol": 12.54,
+      "long_score": 30,
+      "short_score": 55,
       "reason": "scanning"
     },
     {
       "symbol": "XRP/USDT",
-      "price": 0.8151,
+      "price": 0.8136,
       "htf_bias": "BULL",
-      "rsi": 51.3,
-      "rvol": 0.27,
+      "rsi": 47.5,
+      "rvol": 0.09,
       "long_score": 30,
-      "short_score": 10,
-      "reason": "scanning"
+      "short_score": 75,
+      "reason": "SHORT (BSL Sweep+EMA Pullback)"
     }
   ]
 }
