@@ -1,5 +1,5 @@
 {
-  "last_run_utc": "2026-12-25T14:26:55.218537+00:00",
+  "last_run_utc": "2026-12-25T14:33:43.169485+00:00",
   "min_score": 60,
   "trades_today": 0,
   "max_trades_per_day": 3,
@@ -7,23 +7,53 @@
   "coins": [
     {
       "symbol": "BTC/USDT",
-      "reason": "error: binance GET https://api.binance.com/api/v3/exchangeInfo 451  {\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received this message in error.\"\n}"
+      "price": 49640.62,
+      "htf_bias": "BULL",
+      "rsi": 40.2,
+      "rvol": 0.53,
+      "long_score": 30,
+      "short_score": 20,
+      "reason": "scanning"
     },
     {
       "symbol": "ETH/USDT",
-      "reason": "error: binance GET https://api.binance.com/api/v3/exchangeInfo 451  {\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received this message in error.\"\n}"
+      "price": 1586.7,
+      "htf_bias": "BULL",
+      "rsi": 43.5,
+      "rvol": 0.5,
+      "long_score": 30,
+      "short_score": 20,
+      "reason": "scanning"
     },
     {
       "symbol": "SOL/USDT",
-      "reason": "error: binance GET https://api.binance.com/api/v3/exchangeInfo 451  {\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received this message in error.\"\n}"
+      "price": 61.58,
+      "htf_bias": "BULL",
+      "rsi": 42.2,
+      "rvol": 0.31,
+      "long_score": 30,
+      "short_score": 20,
+      "reason": "scanning"
     },
     {
       "symbol": "BNB/USDT",
-      "reason": "error: binance GET https://api.binance.com/api/v3/exchangeInfo 451  {\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received this message in error.\"\n}"
+      "price": 468.5,
+      "htf_bias": "BULL",
+      "rsi": 46.2,
+      "rvol": 0.0,
+      "long_score": 40,
+      "short_score": 20,
+      "reason": "scanning"
     },
     {
       "symbol": "XRP/USDT",
-      "reason": "error: binance GET https://api.binance.com/api/v3/exchangeInfo 451  {\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received this message in error.\"\n}"
+      "price": 0.8217,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
+      "rvol": 3.09,
+      "long_score": 40,
+      "short_score": 20,
+      "reason": "scanning"
     }
   ]
 }
