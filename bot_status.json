@@ -1,59 +1,59 @@
 {
-  "last_run_utc": "2026-12-25T20:15:45.432770+00:00",
+  "last_run_utc": "2026-12-25T20:30:51.005529+00:00",
   "min_score": 60,
   "trades_today": 3,
   "max_trades_per_day": 3,
-  "last_signal_taken": "SHORT ETH/USDT (BSL Sweep + EMA Pullback, score 75)",
+  "last_signal_taken": null,
   "coins": [
     {
       "symbol": "BTC/USDT",
-      "price": 49359.28,
+      "price": 49357.46,
       "htf_bias": "BULL",
-      "rsi": 41.5,
-      "rvol": 1.77,
+      "rsi": 41.4,
+      "rvol": 2.39,
       "long_score": 40,
-      "short_score": 55,
+      "short_score": 30,
       "reason": "scanning"
     },
     {
       "symbol": "ETH/USDT",
-      "price": 1574.84,
+      "price": 1574.96,
       "htf_bias": "BULL",
-      "rsi": 45.7,
-      "rvol": 0.57,
-      "long_score": 30,
-      "short_score": 75,
-      "reason": "SHORT (BSL Sweep+EMA Pullback)"
-    },
-    {
-      "symbol": "SOL/USDT",
-      "price": 60.89,
-      "htf_bias": "BULL",
-      "rsi": 41.6,
-      "rvol": 0.19,
-      "long_score": 30,
-      "short_score": 45,
+      "rsi": 45.9,
+      "rvol": 1.13,
+      "long_score": 50,
+      "short_score": 20,
       "reason": "scanning"
     },
     {
-      "symbol": "BNB/USDT",
-      "price": 464.4,
+      "symbol": "SOL/USDT",
+      "price": 60.88,
       "htf_bias": "BULL",
-      "rsi": 34.4,
-      "rvol": 12.54,
-      "long_score": 30,
-      "short_score": 55,
+      "rsi": 41.3,
+      "rvol": 1.7,
+      "long_score": 80,
+      "short_score": 30,
+      "reason": "LONG (HTF Bull+SSL Sweep)"
+    },
+    {
+      "symbol": "BNB/USDT",
+      "price": 464.2,
+      "htf_bias": "BULL",
+      "rsi": 33.3,
+      "rvol": 3.03,
+      "long_score": 40,
+      "short_score": 20,
       "reason": "scanning"
     },
     {
       "symbol": "XRP/USDT",
-      "price": 0.8136,
+      "price": 0.8138,
       "htf_bias": "BULL",
-      "rsi": 47.5,
-      "rvol": 0.09,
-      "long_score": 30,
-      "short_score": 75,
-      "reason": "SHORT (BSL Sweep+EMA Pullback)"
+      "rsi": 48.1,
+      "rvol": 0.58,
+      "long_score": 40,
+      "short_score": 10,
+      "reason": "scanning"
     }
   ]
 }
