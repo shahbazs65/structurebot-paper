@@ -1,5 +1,5 @@
 {
-  "last_run_utc": "2026-12-25T21:45:44.674811+00:00",
+  "last_run_utc": "2026-12-25T22:00:52.790201+00:00",
   "min_score": 60,
   "trades_today": 3,
   "max_trades_per_day": 3,
@@ -7,53 +7,53 @@
   "coins": [
     {
       "symbol": "BTC/USDT",
-      "price": 49792.62,
+      "price": 49818.61,
       "htf_bias": "BULL",
-      "rsi": 63.3,
-      "rvol": 2.6,
-      "long_score": 50,
-      "short_score": 10,
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1588.2,
-      "htf_bias": "BULL",
-      "rsi": 63.2,
-      "rvol": 3.46,
-      "long_score": 50,
-      "short_score": 10,
-      "reason": "scanning"
-    },
-    {
-      "symbol": "SOL/USDT",
-      "price": 61.33,
-      "htf_bias": "BULL",
-      "rsi": 58.7,
-      "rvol": 7.26,
-      "long_score": 75,
-      "short_score": 20,
-      "reason": "LONG (HTF Bull+Vol Breakout)"
-    },
-    {
-      "symbol": "BNB/USDT",
-      "price": 467.6,
-      "htf_bias": "BULL",
-      "rsi": 63.4,
-      "rvol": 0.16,
-      "long_score": 30,
+      "rsi": 64.3,
+      "rvol": 0.7,
+      "long_score": 40,
       "short_score": 0,
       "reason": "scanning"
     },
     {
-      "symbol": "XRP/USDT",
-      "price": 0.8194,
+      "symbol": "ETH/USDT",
+      "price": 1587.67,
       "htf_bias": "BULL",
-      "rsi": 61.3,
-      "rvol": 6.03,
-      "long_score": 75,
-      "short_score": 10,
-      "reason": "LONG (HTF Bull+Vol Breakout)"
+      "rsi": 62.3,
+      "rvol": 1.27,
+      "long_score": 40,
+      "short_score": 20,
+      "reason": "scanning"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "price": 61.24,
+      "htf_bias": "BULL",
+      "rsi": 55.0,
+      "rvol": 1.83,
+      "long_score": 40,
+      "short_score": 30,
+      "reason": "scanning"
+    },
+    {
+      "symbol": "BNB/USDT",
+      "price": 467.1,
+      "htf_bias": "BULL",
+      "rsi": 59.3,
+      "rvol": 0.02,
+      "long_score": 40,
+      "short_score": 20,
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.8177,
+      "htf_bias": "BULL",
+      "rsi": 56.6,
+      "rvol": 0.49,
+      "long_score": 30,
+      "short_score": 20,
+      "reason": "scanning"
     }
   ]
 }
