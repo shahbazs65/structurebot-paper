@@ -1,5 +1,5 @@
 {
-  "last_run_utc": "2026-12-25T22:30:50.210162+00:00",
+  "last_run_utc": "2026-12-25T22:45:39.556309+00:00",
   "min_score": 60,
   "trades_today": 3,
   "max_trades_per_day": 3,
@@ -7,53 +7,53 @@
   "coins": [
     {
       "symbol": "BTC/USDT",
-      "price": 49835.5,
+      "price": 49904.26,
       "htf_bias": "BULL",
-      "rsi": 58.4,
-      "rvol": 0.68,
-      "long_score": 30,
-      "short_score": 20,
+      "rsi": 60.4,
+      "rvol": 1.46,
+      "long_score": 50,
+      "short_score": 10,
       "reason": "scanning"
     },
     {
       "symbol": "ETH/USDT",
-      "price": 1590.11,
+      "price": 1591.52,
       "htf_bias": "BULL",
-      "rsi": 58.3,
-      "rvol": 3.19,
-      "long_score": 40,
-      "short_score": 30,
+      "rsi": 59.4,
+      "rvol": 3.68,
+      "long_score": 50,
+      "short_score": 20,
       "reason": "scanning"
     },
     {
       "symbol": "SOL/USDT",
-      "price": 61.42,
+      "price": 61.47,
       "htf_bias": "BULL",
-      "rsi": 57.1,
-      "rvol": 4.2,
+      "rsi": 58.2,
+      "rvol": 2.14,
       "long_score": 40,
-      "short_score": 30,
+      "short_score": 20,
       "reason": "scanning"
     },
     {
       "symbol": "BNB/USDT",
-      "price": 467.6,
+      "price": 467.4,
       "htf_bias": "BULL",
-      "rsi": 57.3,
-      "rvol": 0.43,
-      "long_score": 30,
+      "rsi": 56.2,
+      "rvol": 0.19,
+      "long_score": 40,
       "short_score": 20,
       "reason": "scanning"
     },
     {
       "symbol": "XRP/USDT",
-      "price": 0.8181,
+      "price": 0.8176,
       "htf_bias": "BULL",
-      "rsi": 54.7,
-      "rvol": 3.29,
-      "long_score": 40,
-      "short_score": 30,
-      "reason": "scanning"
+      "rsi": 53.6,
+      "rvol": 0.63,
+      "long_score": 65,
+      "short_score": 10,
+      "reason": "LONG (HTF Bull+S/R Flip)"
     }
   ]
 }
