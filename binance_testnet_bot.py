@@ -20,6 +20,7 @@ import csv
 import json
 import os
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -83,11 +84,95 @@ def create_trade_exchange() -> ccxt.binanceusdm:
     return ex
 
 
-def fetch_candles(ex: ccxt.binance, symbol: str, timeframe: str, limit: int = 120) -> pd.DataFrame:
-    raw = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
-    df = pd.DataFrame(raw, columns=["timestamp", "open", "high", "low", "close", "volume"])
-    df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
-    return df
+def _http_get_json(url: str, timeout: int = 12):
+    req = urllib.request.Request(url, headers={"User-Agent": "StructureBot/2.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataFrame:
+    """
+    Geo-block-proof public OHLCV fetcher for GitHub Actions (US IPs get HTTP 451 on Binance.com).
+    Tries in order:
+      1. Binance.US (US-friendly, exact USDT pairs)
+      2. Kraken public OHLC (US-friendly, ultra-reliable)
+      3. Coinbase Exchange public candles (US-friendly)
+      4. Binance.com fallback (works outside US)
+    """
+    pair = symbol.replace("/", "")       # e.g. BTCUSDT
+    base = symbol.split("/")[0]          # e.g. BTC
+    tf_map_binance = {"15m": "15m", "1h": "1h", "4h": "4h"}
+    tf_map_kraken = {"15m": 15, "1h": 60, "4h": 240}
+    tf_map_cb = {"15m": 900, "1h": 3600, "4h": 14400}
+    kraken_pair = {"BTC": "XBTUSD", "ETH": "ETHUSD", "SOL": "SOLUSD", "BNB": "BNBUSD", "XRP": "XRPUSD"}.get(base, f"{base}USD")
+
+    errors = []
+
+    # 1. Binance.US
+    try:
+        iv = tf_map_binance.get(timeframe, "15m")
+        url = f"https://api.binance.us/api/v3/klines?symbol={pair}&interval={iv}&limit={limit}"
+        raw = _http_get_json(url)
+        if isinstance(raw, list) and len(raw) >= 50:
+            df = pd.DataFrame([
+                [r[0], float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])]
+                for r in raw
+            ], columns=["timestamp", "open", "high", "low", "close", "volume"])
+            df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+            df.attrs["source"] = "binance.us"
+            return df
+    except Exception as exc:
+        errors.append(f"binance.us:{exc}")
+
+    # 2. Coinbase Exchange (public, US-friendly)
+    try:
+        gran = tf_map_cb.get(timeframe, 900)
+        url = f"https://api.exchange.coinbase.com/products/{base}-USD/candles?granularity={gran}"
+        raw = _http_get_json(url)
+        if isinstance(raw, list) and len(raw) >= 50:
+            # Coinbase returns [time, low, high, open, close, volume] newest first
+            rows = sorted(raw[:limit], key=lambda x: x[0])
+            df = pd.DataFrame([
+                [int(r[0]) * 1000, float(r[3]), float(r[2]), float(r[1]), float(r[4]), float(r[5])]
+                for r in rows
+            ], columns=["timestamp", "open", "high", "low", "close", "volume"])
+            df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+            df.attrs["source"] = "coinbase"
+            return df
+    except Exception as exc:
+        errors.append(f"coinbase:{exc}")
+
+    # 3. Kraken (public, US-friendly)
+    try:
+        iv = tf_map_kraken.get(timeframe, 15)
+        url = f"https://api.kraken.com/0/public/OHLC?pair={kraken_pair}&interval={iv}"
+        data = _http_get_json(url)
+        if not data.get("error"):
+            res = data.get("result", {})
+            key = next((k for k in res.keys() if k != "last"), None)
+            if key and len(res[key]) >= 50:
+                rows = res[key][-limit:]
+                df = pd.DataFrame([
+                    [int(r[0]) * 1000, float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[6])]
+                    for r in rows
+                ], columns=["timestamp", "open", "high", "low", "close", "volume"])
+                df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+                df.attrs["source"] = "kraken"
+                return df
+    except Exception as exc:
+        errors.append(f"kraken:{exc}")
+
+    # 4. Binance.com fallback (non-US servers)
+    try:
+        raw = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
+        df = pd.DataFrame(raw, columns=["timestamp", "open", "high", "low", "close", "volume"])
+        df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+        df.attrs["source"] = "binance.com"
+        return df
+    except Exception as exc:
+        errors.append(f"binance.com:{exc}")
+
+    raise RuntimeError(" | ".join(errors))
 
 
 # ==============================================================================
