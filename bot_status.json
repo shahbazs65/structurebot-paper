@@ -1,7 +1,7 @@
 {
-  "version": "3.0",
-  "last_run_utc": "2026-12-26T07:45:40.426753+00:00",
-  "elapsed_sec": 8.7,
+  "version": "3.1",
+  "last_run_utc": "2026-12-26T07:58:11.542359+00:00",
+  "elapsed_sec": 7.0,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -9,6 +9,24 @@
   "trades_today": 3,
   "max_trades_per_day": 3,
   "last_signal_taken": null,
+  "portfolio": {
+    "starting_equity": 1000.0,
+    "current_equity": 1000.0,
+    "realized_pnl_usd": 0.0,
+    "unrealized_pnl_usd": 0,
+    "net_pnl_usd": 0.0,
+    "total_fees_usd": 54285.75,
+    "total_trades": 6,
+    "open_trades": 0,
+    "closed_trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "win_rate_pct": 0.0,
+    "profit_factor": 0.0,
+    "daily_pnl_pct": 0.0,
+    "weekly_pnl_pct": 0.0
+  },
+  "open_positions": [],
   "top_10_coins": [
     {
       "symbol": "POLY/USDT",
@@ -33,17 +51,6 @@
       "reason": "LONG (HTF Bull+EMA Pullback)"
     },
     {
-      "symbol": "XRP/USDT",
-      "price": 0.8042,
-      "htf_bias": "BULL",
-      "rsi": 41.8,
-      "rvol": 0.65,
-      "long_score": 40,
-      "short_score": 10,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "BNB/USDT",
       "price": 463.0,
       "htf_bias": "BULL",
@@ -51,6 +58,17 @@
       "rvol": 2.09,
       "long_score": 40,
       "short_score": 30,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.8042,
+      "htf_bias": "BULL",
+      "rsi": 41.8,
+      "rvol": 0.65,
+      "long_score": 40,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -110,11 +128,11 @@
       "reason": "scanning"
     },
     {
-      "symbol": "BTC/USDT",
-      "price": 49049.94,
+      "symbol": "ETH/USDT",
+      "price": 1560.83,
       "htf_bias": "BULL",
-      "rsi": 40.7,
-      "rvol": 0.45,
+      "rsi": 39.9,
+      "rvol": 0.27,
       "long_score": 30,
       "short_score": 10,
       "source": "binance.us",
