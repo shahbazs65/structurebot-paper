@@ -512,13 +512,45 @@ def ensure_csv():
 
 
 def load_trades() -> list:
+    """
+    Loads paper_trades_log.csv safely AND auto-heals shifted legacy rows
+    where an older header misaligned Score/RSI/RVOL/Entry/SL/TP1/TP2/Qty/FeesEst.
+    """
     ensure_csv()
     rows = []
     with LOG_FILE.open("r", encoding="utf-8") as f:
-        for raw in csv.DictReader(f):
-            row = {h: (raw.get(h) or "").strip() for h in CSV_HEADERS}
-            if row["Symbol"]:
-                rows.append(row)
+        raw_rows = list(csv.reader(f))
+    if not raw_rows:
+        return rows
+
+    header = [h.strip() for h in raw_rows[0]]
+    header_is_canonical = (len(header) >= 14 and header[4] == "Score" and header[7] == "Entry")
+
+    for cols in raw_rows[1:]:
+        if not cols or not any(c.strip() for c in cols):
+            continue
+        cols = [c.strip() for c in cols]
+        # Auto-heal: v2/v3 data rows ALWAYS have 14+ columns in exact order:
+        # [TimeUTC, Symbol, Side, Setup, Score, RSI, RVOL, Entry, SL, TP1, TP2, Qty, FeesEst, Result, ...]
+        if header_is_canonical or len(cols) >= 14:
+            padded = cols + [""] * max(0, len(CSV_HEADERS) - len(cols))
+            row = {CSV_HEADERS[i]: padded[i] for i in range(len(CSV_HEADERS))}
+            # Extra guard: if Score is blank and Entry holds an integer 50..100, shift left by 1
+            if row["Score"] == "" and row["Entry"].isdigit() and 50 <= int(row["Entry"]) <= 100:
+                shifted = [cols[0], cols[1], cols[2], cols[3]] + cols[4:]
+                shifted = [x for x in shifted if x != ""][:len(CSV_HEADERS)]
+                padded2 = shifted + [""] * max(0, len(CSV_HEADERS) - len(shifted))
+                row = {CSV_HEADERS[i]: padded2[i] for i in range(len(CSV_HEADERS))}
+        else:
+            row = {h: "" for h in CSV_HEADERS}
+            for i, h in enumerate(header):
+                if h in row and i < len(cols):
+                    row[h] = cols[i]
+
+        if not row["Result"]:
+            row["Result"] = "SIGNAL_OPENED"
+        if row["Symbol"]:
+            rows.append(row)
     return rows
 
 
@@ -778,7 +810,7 @@ def main():
         today_trades = sum(1 for r in rows if (r.get("TimeUTC") or "").startswith(today_str))
 
         symbols, uni_source = discover_top_symbols(MAX_COINS)
-        print(f"[STRUCTUREBOT v3.1] Universe: {len(symbols)} coins ({uni_source}) | Open/Total: {len(rows)} | Today: {today_trades}/{MAX_TRADES_PER_DAY}")
+        print(f"[STRUCTUREBOT v3.2] Universe: {len(symbols)} coins ({uni_source}) | Open/Total: {len(rows)} | Today: {today_trades}/{MAX_TRADES_PER_DAY}")
 
         scan_results = []
         signals_found = []
@@ -870,7 +902,7 @@ def main():
         elapsed = round(time.time() - t0, 1)
 
         STATUS_FILE.write_text(json.dumps({
-            "version": "3.1",
+            "version": "3.2",
             "last_run_utc": now.isoformat(),
             "elapsed_sec": elapsed,
             "universe_source": uni_source,
@@ -887,7 +919,7 @@ def main():
 
         if args.once:
             print(
-                f"[DONE v3.1] {valid_count}/{len(symbols)} coins in {elapsed}s | "
+                f"[DONE v3.2] {valid_count}/{len(symbols)} coins in {elapsed}s | "
                 f"Equity: ${portfolio['current_equity']} | Net PnL: ${portfolio['net_pnl_usd']:+.2f} | "
                 f"Open: {portfolio['open_trades']} | W/L: {portfolio['wins']}/{portfolio['losses']}"
             )
