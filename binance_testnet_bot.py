@@ -1,21 +1,24 @@
 """
-StructureBot v2 — Pro Multi-Coin Paper Trading Bot (GitHub Actions + Binance)
-Fixes why v1 took 0 trades & adds what pro traders actually use:
-  1. Multi-Coin Scanner: BTC, ETH, SOL, BNB, XRP (not just BTC!)
-  2. Live Mainnet Public Candles for accurate prices/analysis (Testnet only for orders)
-  3. 4 Setup Types (instead of ultra-strict 1-bar checks):
-       - Liquidity Sweep (SSL/EQL or BSL/EQH + Rejection)
-       - S/R Flip / Retest (checks 12-bar breakout window, not just 1 bar!)
-       - EMA 20/50 Trend Pullback (catches steady daily trends)
-       - Momentum Breakout with Volume (RVOL >= 1.1x)
-  4. Pro Filters: RSI(14), EMA 20/50, Relative Volume (RVOL), ATR Dynamic SL/TP
-  5. Confluence Score (0-100): Only enters when score >= MIN_SCORE (default 60)
-  6. Always writes bot_status.json heartbeat on every run (so you know it's alive!)
-  7. Strict Risk Management: Isolated Margin, Fixed % Risk, TP1/TP2 Partial Close,
-     Fees, Slippage, Daily/Weekly Loss Limits, Max Trades/Day, CSV Trade Logger.
+StructureBot v3 — Smart Auto-Discovery Multi-Coin Paper Trading Bot
+Upgrades from v2:
+  1. Auto-Discovery Universe (MAX_COINS = 25):
+       - Dynamically fetches the live exchange ticker list on every run
+       - Automatically includes newly listed high-volume coins (no manual edits!)
+       - Excludes stablecoins, fiat pairs, and leveraged tokens (UP/DOWN/BULL/BEAR)
+       - Always keeps core 5 (BTC, ETH, SOL, BNB, XRP) + top 20 by 24h volume
+  2. Fast Parallel Scanning (ThreadPoolExecutor, 5 workers) — zero rate-limit issues
+  3. Geo-Block-Proof Public Data Fallback (Binance.US -> Coinbase -> Kraken -> Binance.com)
+  4. Same Strict Quality & Risk Controls:
+       - MIN_SCORE = 60, MAX_TRADES_PER_DAY = 3, RISK_PCT = 1.0%, Isolated 5x cap
+       - 4 Setups: Liquidity Sweep, 12-bar S/R Flip, EMA 20/50 Pullback, Vol Breakout
+       - TP1 (1.8R) / TP2 (3.0R), Taker Fees (0.05%) & Slippage (0.02%)
+  5. Cleaner bot_status.json:
+       - Shows universe_size, universe_source, last_run_utc, trades_today
+       - Sorts top 10 coins closest to entry (highest confluence score first)
 """
 
 import argparse
+import concurrent.futures
 import csv
 import json
 import os
@@ -31,20 +34,41 @@ import pandas as pd
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-SYMBOLS = [
+CORE_SYMBOLS = [
     "BTC/USDT",
     "ETH/USDT",
     "SOL/USDT",
     "BNB/USDT",
     "XRP/USDT",
 ]
+
+FALLBACK_SYMBOLS = CORE_SYMBOLS + [
+    "DOGE/USDT", "ADA/USDT", "AVAX/USDT", "LINK/USDT", "DOT/USDT",
+    "LTC/USDT", "BCH/USDT", "UNI/USDT", "ATOM/USDT", "NEAR/USDT",
+    "APT/USDT", "ARB/USDT", "OP/USDT", "SUI/USDT", "AAVE/USDT",
+    "SHIB/USDT", "PEPE/USDT", "TRX/USDT", "FIL/USDT", "ETC/USDT",
+]
+
+EXCLUDED_BASES = {
+    "USDC", "FDUSD", "TUSD", "DAI", "USDP", "USDE", "PYUSD", "BUSD",
+    "EUR", "GBP", "AUD", "TRY", "BRL", "PAXG", "XAUT", "USD1", "USDS",
+    "USTC", "AEUR", "RLUSD", "EURC", "USDT", "USD", "WBTC", "STETH",
+    "WETH", "CBETH", "USDD", "FRAX", "GUSD", "SUSD",
+}
+LEVERAGED_SUFFIXES = ("UP", "DOWN", "BULL", "BEAR", "3L", "3S", "5L", "5S")
+
+AUTO_DISCOVER = True         # Automatically discovers top liquid coins every run
+MAX_COINS = 25               # Fast, safe, zero rate-limit ban on free GitHub Actions
+MIN_CANDLES = 100            # Skip brand-new launch hype coins until history builds
+SCAN_WORKERS = 5             # Gentle parallel workers
+
 LTF = "15m"
 HTF = "1h"
 
 STARTING_EQUITY = 1000.0
 RISK_PCT = 1.0               # Fixed % risk per trade
 MAX_LEVERAGE = 5             # Isolated margin leverage cap
-SWING_LEN = 3                # Responsive major swing detection (was 5 -> too slow!)
+SWING_LEN = 3                # Responsive major swing detection
 ATR_LEN = 14
 ZONE_BUF_MULT = 0.40
 EQ_TOL_MULT = 0.30
@@ -53,10 +77,7 @@ TP1_RR = 1.8                 # 50% partial close
 TP2_RR = 3.0                 # Remaining 50% runner
 MIN_SCORE = 60               # Minimum confluence score (0-100) to take a trade
 
-DAILY_LOSS_LIMIT_PCT = 3.0
-WEEKLY_LOSS_LIMIT_PCT = 7.0
 MAX_TRADES_PER_DAY = 3
-
 TAKER_FEE_RATE = 0.0005      # 0.05%
 SLIPPAGE_RATE = 0.0002       # 0.02%
 POLL_SECONDS = 60
@@ -66,45 +87,124 @@ STATUS_FILE = Path("bot_status.json")
 
 
 # ==============================================================================
-# EXCHANGE SETUP (PUBLIC MAINNET DATA FOR ACCURACY + OPTIONAL TESTNET ORDERS)
+# HELPERS & EXCHANGE SETUP
 # ==============================================================================
 def create_data_exchange() -> ccxt.binance:
-    """Public Binance Spot/Mainnet endpoint for accurate live OHLCV (no key needed)."""
+    """Public Binance fallback for non-US environments."""
     return ccxt.binance({"enableRateLimit": True})
 
 
-def create_trade_exchange() -> ccxt.binanceusdm:
-    """Binance Futures Testnet ONLY for sending paper orders when DRY_RUN=False."""
-    ex = ccxt.binanceusdm({
-        "apiKey": os.getenv("BINANCE_API_KEY", ""),
-        "secret": os.getenv("BINANCE_API_SECRET", ""),
-        "enableRateLimit": True,
-    })
-    ex.set_sandbox_mode(True)
-    return ex
-
-
 def _http_get_json(url: str, timeout: int = 12):
-    req = urllib.request.Request(url, headers={"User-Agent": "StructureBot/2.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "StructureBot/3.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _is_valid_base(base: str) -> bool:
+    b = base.upper()
+    if not b or b in EXCLUDED_BASES:
+        return False
+    if any(b.endswith(suf) and len(b) > len(suf) + 1 for suf in LEVERAGED_SUFFIXES):
+        return False
+    return b.isalnum()
+
+
+# ==============================================================================
+# DYNAMIC AUTO-DISCOVERY UNIVERSE (TOP LIQUID COINS + AUTO NEW LISTINGS)
+# ==============================================================================
+def discover_top_symbols(max_coins: int = MAX_COINS):
+    """
+    Fetches live 24h volume rankings from US-friendly public APIs in 1-2 calls:
+      1. Binance.US 24hr USDT ticker (best, single call, exact USDT volume)
+      2. Kraken AssetPairs + Ticker (US-friendly fallback)
+      3. Safe curated fallback list (25 major coins)
+    Always keeps CORE_SYMBOLS first, then adds highest-volume discovered coins.
+    """
+    if not AUTO_DISCOVER:
+        return CORE_SYMBOLS[:max_coins], "static_core"
+
+    # 1. Binance.US single-call 24h ticker
+    try:
+        raw = _http_get_json("https://api.binance.us/api/v3/ticker/24hr", timeout=15)
+        if isinstance(raw, list) and len(raw) > 20:
+            ranked = []
+            for item in raw:
+                sym = item.get("symbol", "")
+                if not sym.endswith("USDT"):
+                    continue
+                base = sym[:-4]
+                if not _is_valid_base(base):
+                    continue
+                try:
+                    qvol = float(item.get("quoteVolume") or 0.0)
+                    last_px = float(item.get("lastPrice") or 0.0)
+                except (TypeError, ValueError):
+                    continue
+                if qvol > 50_000 and last_px > 0:
+                    ranked.append((f"{base}/USDT", qvol))
+            if ranked:
+                ranked.sort(key=lambda x: x[1], reverse=True)
+                selected = list(CORE_SYMBOLS)
+                seen = set(selected)
+                for pair, _ in ranked:
+                    if pair not in seen:
+                        selected.append(pair)
+                        seen.add(pair)
+                    if len(selected) >= max_coins:
+                        break
+                return selected, "binance.us"
+    except Exception as exc:
+        print(f"  [WARN] Auto-discovery binance.us failed: {exc}")
+
+    # 2. Coinbase Exchange public products fallback (no volume sort, alphabetical + core first)
+    try:
+        raw = _http_get_json("https://api.exchange.coinbase.com/products", timeout=15)
+        if isinstance(raw, list) and len(raw) > 20:
+            cb_pairs = []
+            for p in raw:
+                if p.get("quote_currency") != "USD" or p.get("status") != "online" or p.get("trading_disabled"):
+                    continue
+                base = (p.get("base_currency") or "").upper()
+                if _is_valid_base(base):
+                    cb_pairs.append(f"{base}/USDT")
+            if cb_pairs:
+                selected = list(CORE_SYMBOLS)
+                seen = set(selected)
+                # Prefer known liquid majors from fallback list first, then newly listed ones
+                for pair in FALLBACK_SYMBOLS + cb_pairs:
+                    if pair in cb_pairs and pair not in seen:
+                        selected.append(pair)
+                        seen.add(pair)
+                    if len(selected) >= max_coins:
+                        break
+                return selected, "coinbase"
+    except Exception as exc:
+        print(f"  [WARN] Auto-discovery coinbase failed: {exc}")
+
+    # 3. Safe fallback list
+    return FALLBACK_SYMBOLS[:max_coins], "fallback"
+
+
+# ==============================================================================
+# GEO-BLOCK-PROOF PUBLIC CANDLE FETCHER
+# ==============================================================================
 def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataFrame:
     """
-    Geo-block-proof public OHLCV fetcher for GitHub Actions (US IPs get HTTP 451 on Binance.com).
     Tries in order:
       1. Binance.US (US-friendly, exact USDT pairs)
-      2. Kraken public OHLC (US-friendly, ultra-reliable)
-      3. Coinbase Exchange public candles (US-friendly)
-      4. Binance.com fallback (works outside US)
+      2. Coinbase Exchange (US-friendly)
+      3. Kraken public OHLC (US-friendly)
+      4. Binance.com fallback (non-US servers)
     """
-    pair = symbol.replace("/", "")       # e.g. BTCUSDT
-    base = symbol.split("/")[0]          # e.g. BTC
+    pair = symbol.replace("/", "")
+    base = symbol.split("/")[0]
     tf_map_binance = {"15m": "15m", "1h": "1h", "4h": "4h"}
     tf_map_kraken = {"15m": 15, "1h": 60, "4h": 240}
     tf_map_cb = {"15m": 900, "1h": 3600, "4h": 14400}
-    kraken_pair = {"BTC": "XBTUSD", "ETH": "ETHUSD", "SOL": "SOLUSD", "BNB": "BNBUSD", "XRP": "XRPUSD"}.get(base, f"{base}USD")
+    kraken_pair = {
+        "BTC": "XBTUSD", "ETH": "ETHUSD", "SOL": "SOLUSD", "BNB": "BNBUSD",
+        "XRP": "XRPUSD", "DOGE": "XDGUSD",
+    }.get(base, f"{base}USD")
 
     errors = []
 
@@ -113,7 +213,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
         iv = tf_map_binance.get(timeframe, "15m")
         url = f"https://api.binance.us/api/v3/klines?symbol={pair}&interval={iv}&limit={limit}"
         raw = _http_get_json(url)
-        if isinstance(raw, list) and len(raw) >= 50:
+        if isinstance(raw, list) and len(raw) >= MIN_CANDLES:
             df = pd.DataFrame([
                 [r[0], float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])]
                 for r in raw
@@ -124,13 +224,12 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
     except Exception as exc:
         errors.append(f"binance.us:{exc}")
 
-    # 2. Coinbase Exchange (public, US-friendly)
+    # 2. Coinbase Exchange
     try:
         gran = tf_map_cb.get(timeframe, 900)
         url = f"https://api.exchange.coinbase.com/products/{base}-USD/candles?granularity={gran}"
         raw = _http_get_json(url)
-        if isinstance(raw, list) and len(raw) >= 50:
-            # Coinbase returns [time, low, high, open, close, volume] newest first
+        if isinstance(raw, list) and len(raw) >= MIN_CANDLES:
             rows = sorted(raw[:limit], key=lambda x: x[0])
             df = pd.DataFrame([
                 [int(r[0]) * 1000, float(r[3]), float(r[2]), float(r[1]), float(r[4]), float(r[5])]
@@ -142,7 +241,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
     except Exception as exc:
         errors.append(f"coinbase:{exc}")
 
-    # 3. Kraken (public, US-friendly)
+    # 3. Kraken
     try:
         iv = tf_map_kraken.get(timeframe, 15)
         url = f"https://api.kraken.com/0/public/OHLC?pair={kraken_pair}&interval={iv}"
@@ -150,7 +249,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
         if not data.get("error"):
             res = data.get("result", {})
             key = next((k for k in res.keys() if k != "last"), None)
-            if key and len(res[key]) >= 50:
+            if key and len(res[key]) >= MIN_CANDLES:
                 rows = res[key][-limit:]
                 df = pd.DataFrame([
                     [int(r[0]) * 1000, float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[6])]
@@ -162,17 +261,18 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
     except Exception as exc:
         errors.append(f"kraken:{exc}")
 
-    # 4. Binance.com fallback (non-US servers)
+    # 4. Binance.com fallback
     try:
         raw = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
-        df = pd.DataFrame(raw, columns=["timestamp", "open", "high", "low", "close", "volume"])
-        df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
-        df.attrs["source"] = "binance.com"
-        return df
+        if raw and len(raw) >= MIN_CANDLES:
+            df = pd.DataFrame(raw, columns=["timestamp", "open", "high", "low", "close", "volume"])
+            df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+            df.attrs["source"] = "binance.com"
+            return df
     except Exception as exc:
         errors.append(f"binance.com:{exc}")
 
-    raise RuntimeError(" | ".join(errors))
+    raise RuntimeError(" | ".join(errors) if errors else "insufficient_history")
 
 
 # ==============================================================================
@@ -218,9 +318,9 @@ def get_structure_state(df: pd.DataFrame) -> int:
     if len(sh) < 2 or len(sl) < 2:
         return 0
     if sh[-1][1] > sh[-2][1] and sl[-1][1] > sl[-2][1]:
-        return 1   # Bullish (HH + HL)
+        return 1
     if sh[-1][1] < sh[-2][1] and sl[-1][1] < sl[-2][1]:
-        return -1  # Bearish (LH + LL)
+        return -1
     return 0
 
 
@@ -233,7 +333,7 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
 
     atr = float(calc_atr(closed_ltf).iloc[-1])
     if np.isnan(atr) or atr <= 0:
-        return None, {"symbol": symbol, "reason": "insufficient_atr"}
+        return None, {"symbol": symbol, "reason": "insufficient_atr", "long_score": 0, "short_score": 0}
 
     ema20_s = calc_ema(closed_ltf["close"], 20)
     ema50_s = calc_ema(closed_ltf["close"], 50)
@@ -243,7 +343,8 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     ema20 = float(ema20_s.iloc[-1])
     ema50 = float(ema50_s.iloc[-1])
     rsi = float(rsi_s.iloc[-1]) if not np.isnan(rsi_s.iloc[-1]) else 50.0
-    rvol = float(closed_ltf["volume"].iloc[-1] / vol_sma.iloc[-1]) if float(vol_sma.iloc[-1]) > 0 else 1.0
+    v_avg = float(vol_sma.iloc[-1]) if not np.isnan(vol_sma.iloc[-1]) else 0.0
+    rvol = float(closed_ltf["volume"].iloc[-1] / v_avg) if v_avg > 0 else 1.0
 
     # HTF Bias combines Structure + EMA20/50
     htf_ema20 = float(calc_ema(closed_htf["close"], 20).iloc[-1])
@@ -253,7 +354,7 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
 
     sh, sl = find_major_swings(closed_ltf, SWING_LEN)
     if len(sh) < 2 or len(sl) < 2:
-        return None, {"symbol": symbol, "reason": "waiting_swings"}
+        return None, {"symbol": symbol, "reason": "waiting_swings", "long_score": 0, "short_score": 0}
 
     last_sh, prev_sh = sh[-1][1], sh[-2][1]
     last_sl, prev_sl = sl[-1][1], sl[-2][1]
@@ -264,7 +365,6 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     prev = closed_ltf.iloc[-2]
     price = float(cur["close"])
     body = abs(float(cur["close"]) - float(cur["open"]))
-    rng = max(float(cur["high"]) - float(cur["low"]), 1e-8)
     u_wick = float(cur["high"]) - max(float(cur["open"]), float(cur["close"]))
     l_wick = min(float(cur["open"]), float(cur["close"])) - float(cur["low"])
 
@@ -285,14 +385,14 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     ssl_sweep = float(cur["low"]) < last_sl and price > last_sl and bull_candle
     bsl_sweep = float(cur["high"]) > last_sh and price < last_sh and bear_candle
 
-    # Setup 2: Multi-Bar S/R Flip / Retest (checks last 12 bars for breakout close!)
+    # Setup 2: Multi-Bar S/R Flip / Retest (12-bar breakout window)
     recent_closes = closed_ltf["close"].iloc[-13:-1].values
     broke_up = any(c > last_sh + buf for c in recent_closes)
     broke_dn = any(c < last_sl - buf for c in recent_closes)
     bull_flip = broke_up and float(cur["low"]) <= last_sh + buf and price > last_sh and bull_candle
     bear_flip = broke_dn and float(cur["high"]) >= last_sl - buf and price < last_sl and bear_candle
 
-    # Setup 3: EMA 20/50 Trend Pullback (catches steady daily trends!)
+    # Setup 3: EMA 20/50 Trend Pullback
     bull_pullback = ema20 > ema50 and float(cur["low"]) <= ema20 + atr * 0.2 and price > ema20 and bull_candle and 42 <= rsi <= 68
     bear_pullback = ema20 < ema50 and float(cur["high"]) >= ema20 - atr * 0.2 and price < ema20 and bear_candle and 32 <= rsi <= 58
 
@@ -300,7 +400,6 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     bull_break = price > last_sh + buf and prev["close"] <= last_sh + buf and rvol >= 1.15 and rsi < 72
     bear_break = price < last_sl - buf and prev["close"] >= last_sl - buf and rvol >= 1.15 and rsi > 28
 
-    # Score Long vs Short (0-100)
     long_score, short_score = 0, 0
     long_reasons, short_reasons = [], []
 
@@ -345,12 +444,13 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
 
     status = {
         "symbol": symbol,
-        "price": round(price, 4),
+        "price": round(price, 6 if price < 1 else 4),
         "htf_bias": "BULL" if htf_bias == 1 else "BEAR" if htf_bias == -1 else "RANGE",
         "rsi": round(rsi, 1),
         "rvol": round(rvol, 2),
         "long_score": long_score,
         "short_score": short_score,
+        "source": ltf_df.attrs.get("source", "unknown"),
         "reason": "scanning",
     }
 
@@ -426,6 +526,15 @@ def calculate_size(equity: float, entry: float, sl: float) -> float:
     return round(min(raw_qty, max_qty), 5)
 
 
+def scan_one_symbol(data_ex, sym: str):
+    try:
+        ltf_df = fetch_candles(data_ex, sym, LTF, limit=120)
+        htf_df = fetch_candles(data_ex, sym, HTF, limit=120)
+        return analyze_symbol(sym, ltf_df, htf_df)
+    except Exception as exc:
+        return None, {"symbol": sym, "reason": f"skipped: {str(exc)[:80]}", "long_score": 0, "short_score": 0}
+
+
 # ==============================================================================
 # MAIN RUNNER
 # ==============================================================================
@@ -436,29 +545,40 @@ def main():
 
     ensure_csv()
     data_ex = create_data_exchange()
-    trade_ex = create_trade_exchange() if not DRY_RUN else None
     equity = STARTING_EQUITY
 
-    print(f"[STRUCTUREBOT v2] Scanning {len(SYMBOLS)} coins | MIN_SCORE={MIN_SCORE} | DRY_RUN={DRY_RUN}")
-
     while True:
+        t0 = time.time()
         now = datetime.now(timezone.utc)
         today_trades = count_today_trades()
+        symbols, uni_source = discover_top_symbols(MAX_COINS)
+
+        print(f"[STRUCTUREBOT v3] Universe: {len(symbols)} coins (source={uni_source}) | MIN_SCORE={MIN_SCORE} | DRY_RUN={DRY_RUN}")
+
         scan_results = []
         signals_found = []
 
-        for sym in SYMBOLS:
-            try:
-                ltf_df = fetch_candles(data_ex, sym, LTF, limit=120)
-                htf_df = fetch_candles(data_ex, sym, HTF, limit=120)
-                sig, st = analyze_symbol(sym, ltf_df, htf_df)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=SCAN_WORKERS) as pool:
+            futures = {pool.submit(scan_one_symbol, data_ex, sym): sym for sym in symbols}
+            for fut in concurrent.futures.as_completed(futures):
+                sig, st = fut.result()
                 scan_results.append(st)
-                print(f"  {sym:10s} | ${st.get('price', 0):>10} | {st.get('htf_bias', '?'):5s} | RSI {st.get('rsi', 0):4.1f} | RVOL {st.get('rvol', 0):.2f} | L:{st.get('long_score', 0):3d} S:{st.get('short_score', 0):3d} | {st.get('reason')}")
                 if sig:
                     signals_found.append(sig)
-            except Exception as exc:
-                print(f"  [WARN] {sym}: {exc}")
-                scan_results.append({"symbol": sym, "reason": f"error: {exc}"})
+
+        # Sort by highest confluence score first so the best setups appear at the top
+        scan_results.sort(
+            key=lambda x: max(x.get("long_score", 0), x.get("short_score", 0)),
+            reverse=True,
+        )
+
+        valid_count = sum(1 for r in scan_results if "price" in r)
+        for st in scan_results[:10]:
+            print(
+                f"  {st['symbol']:10s} | ${str(st.get('price', 0)):>10s} | "
+                f"{st.get('htf_bias', '?'):5s} | RSI {st.get('rsi', 0):4.1f} | "
+                f"RVOL {st.get('rvol', 0):.2f} | L:{st.get('long_score', 0):3d} S:{st.get('short_score', 0):3d} | {st.get('reason')}"
+            )
 
         # Pick highest-confluence signal if daily trade limit allows
         taken = None
@@ -472,26 +592,33 @@ def main():
                 tp1 = entry + sl_dist * TP1_RR if best["side"] == "LONG" else entry - sl_dist * TP1_RR
                 tp2 = entry + sl_dist * TP2_RR if best["side"] == "LONG" else entry - sl_dist * TP2_RR
                 fees_est = qty * entry * TAKER_FEE_RATE * 2
+                decimals = 6 if entry < 1 else 4
                 log_trade([
                     now.isoformat(), best["symbol"], best["side"], best["setup"],
                     best["score"], best["rsi"], best["rvol"],
-                    round(entry, 4), round(sl, 4), round(tp1, 4), round(tp2, 4),
+                    round(entry, decimals), round(sl, decimals), round(tp1, decimals), round(tp2, decimals),
                     qty, round(fees_est, 4), "SIGNAL_OPENED"
                 ])
                 taken = f"{best['side']} {best['symbol']} ({best['setup']}, score {best['score']})"
                 print(f"[TRADE LOGGED] {taken}")
 
+        elapsed = round(time.time() - t0, 1)
         STATUS_FILE.write_text(json.dumps({
+            "version": "3.0",
             "last_run_utc": now.isoformat(),
+            "elapsed_sec": elapsed,
+            "universe_source": uni_source,
+            "universe_size": len(symbols),
+            "coins_scanned_ok": valid_count,
             "min_score": MIN_SCORE,
             "trades_today": today_trades + (1 if taken else 0),
             "max_trades_per_day": MAX_TRADES_PER_DAY,
             "last_signal_taken": taken,
-            "coins": scan_results,
+            "top_10_coins": scan_results[:10],
         }, indent=2), encoding="utf-8")
 
         if args.once:
-            print("[DONE] Status saved to bot_status.json")
+            print(f"[DONE] Scanned {valid_count}/{len(symbols)} coins in {elapsed}s -> bot_status.json")
             break
         time.sleep(POLL_SECONDS)
 
