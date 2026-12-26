@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-26T19:15:40.113587+00:00",
-  "elapsed_sec": 8.6,
+  "last_run_utc": "2026-12-26T19:30:47.250557+00:00",
+  "elapsed_sec": 7.4,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -29,17 +29,6 @@
   "open_positions": [],
   "top_10_coins": [
     {
-      "symbol": "SOL/USDT",
-      "price": 60.21,
-      "htf_bias": "BEAR",
-      "rsi": 51.9,
-      "rvol": 1.82,
-      "long_score": 20,
-      "short_score": 80,
-      "source": "binance.us",
-      "reason": "SHORT (HTF Bear+BSL Sweep)"
-    },
-    {
       "symbol": "POLY/USDT",
       "price": 0.2651,
       "htf_bias": "BULL",
@@ -62,35 +51,13 @@
       "reason": "scanning"
     },
     {
-      "symbol": "XRP/USDT",
-      "price": 0.8065,
-      "htf_bias": "BULL",
-      "rsi": 53.1,
-      "rvol": 1.79,
-      "long_score": 40,
-      "short_score": 30,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "BNB/USDT",
-      "price": 468.0,
+      "price": 467.1,
       "htf_bias": "BULL",
-      "rsi": 64.7,
-      "rvol": 0.0,
+      "rsi": 54.2,
+      "rvol": 0.23,
       "long_score": 40,
-      "short_score": 10,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1578.51,
-      "htf_bias": "BULL",
-      "rsi": 51.4,
-      "rvol": 1.84,
-      "long_score": 40,
-      "short_score": 30,
+      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -135,6 +102,39 @@
       "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "OMG/USDT",
+      "price": 0.429,
+      "htf_bias": "BEAR",
+      "rsi": 46.7,
+      "rvol": 0.0,
+      "long_score": 20,
+      "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.8073,
+      "htf_bias": "BULL",
+      "rsi": 55.4,
+      "rvol": 0.44,
+      "long_score": 30,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "price": 60.26,
+      "htf_bias": "BEAR",
+      "rsi": 53.9,
+      "rvol": 0.46,
+      "long_score": 10,
+      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     }
