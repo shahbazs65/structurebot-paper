@@ -1,30 +1,28 @@
 """
-StructureBot v3 — Smart Auto-Discovery Multi-Coin Paper Trading Bot
-Upgrades from v2:
-  1. Auto-Discovery Universe (MAX_COINS = 25):
-       - Dynamically fetches the live exchange ticker list on every run
-       - Automatically includes newly listed high-volume coins (no manual edits!)
-       - Excludes stablecoins, fiat pairs, and leveraged tokens (UP/DOWN/BULL/BEAR)
-       - Always keeps core 5 (BTC, ETH, SOL, BNB, XRP) + top 20 by 24h volume
-  2. Fast Parallel Scanning (ThreadPoolExecutor, 5 workers) — zero rate-limit issues
-  3. Geo-Block-Proof Public Data Fallback (Binance.US -> Coinbase -> Kraken -> Binance.com)
-  4. Same Strict Quality & Risk Controls:
-       - MIN_SCORE = 60, MAX_TRADES_PER_DAY = 3, RISK_PCT = 1.0%, Isolated 5x cap
-       - 4 Setups: Liquidity Sweep, 12-bar S/R Flip, EMA 20/50 Pullback, Vol Breakout
-       - TP1 (1.8R) / TP2 (3.0R), Taker Fees (0.05%) & Slippage (0.02%)
-  5. Cleaner bot_status.json:
-       - Shows universe_size, universe_source, last_run_utc, trades_today
-       - Sorts top 10 coins closest to entry (highest confluence score first)
+StructureBot v3.1 — Smart Auto-Discovery + Automatic SL/TP1/TP2 PnL Tracker
+Upgrades from v3.0:
+  1. Automatic Trade Lifecycle & PnL Engine:
+       - Reads every existing trade in paper_trades_log.csv (100% backward compatible!)
+       - On every 15m run, checks live 15m candles for all OPEN trades:
+           * SIGNAL_OPENED -> checks SL_HIT, TP2_HIT, or TP1_HIT (moves SL to Break-Even!)
+           * TP1_HIT       -> checks TP2_HIT or TP1_BE (Break-Even stop on runner)
+       - Tracks real Net PnL (after 0.05% taker fees + 0.02% slippage), Win Rate, Profit Factor,
+         Daily/Weekly PnL %, Total Fees, Realized + Unrealized Floating PnL, and Current Equity!
+  2. Auto-Discovery Universe (MAX_COINS = 25):
+       - Dynamically fetches top liquid coins (Core 5 + top 20 by 24h volume)
+       - Automatically includes newly listed high-volume coins
+       - Excludes stablecoins, fiat pairs, and leveraged tokens
+  3. Fast Parallel Scanning (5 workers) + Geo-Block-Proof Public Fallback
+  4. Saves full `portfolio` summary + `open_positions` + `top_10_coins` in bot_status.json
 """
 
 import argparse
 import concurrent.futures
 import csv
 import json
-import os
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import ccxt
@@ -57,10 +55,10 @@ EXCLUDED_BASES = {
 }
 LEVERAGED_SUFFIXES = ("UP", "DOWN", "BULL", "BEAR", "3L", "3S", "5L", "5S")
 
-AUTO_DISCOVER = True         # Automatically discovers top liquid coins every run
-MAX_COINS = 25               # Fast, safe, zero rate-limit ban on free GitHub Actions
-MIN_CANDLES = 100            # Skip brand-new launch hype coins until history builds
-SCAN_WORKERS = 5             # Gentle parallel workers
+AUTO_DISCOVER = True
+MAX_COINS = 25
+MIN_CANDLES = 100
+SCAN_WORKERS = 5
 
 LTF = "15m"
 HTF = "1h"
@@ -68,34 +66,43 @@ HTF = "1h"
 STARTING_EQUITY = 1000.0
 RISK_PCT = 1.0               # Fixed % risk per trade
 MAX_LEVERAGE = 5             # Isolated margin leverage cap
-SWING_LEN = 3                # Responsive major swing detection
+SWING_LEN = 3
 ATR_LEN = 14
 ZONE_BUF_MULT = 0.40
 EQ_TOL_MULT = 0.30
 SL_BUF_MULT = 0.30
 TP1_RR = 1.8                 # 50% partial close
 TP2_RR = 3.0                 # Remaining 50% runner
-MIN_SCORE = 60               # Minimum confluence score (0-100) to take a trade
+MIN_SCORE = 60
 
 MAX_TRADES_PER_DAY = 3
-TAKER_FEE_RATE = 0.0005      # 0.05%
+TAKER_FEE_RATE = 0.0005      # 0.05% per leg (entry + exit)
 SLIPPAGE_RATE = 0.0002       # 0.02%
 POLL_SECONDS = 60
-DRY_RUN = True               # Keep True for safe paper trading
+DRY_RUN = True
 LOG_FILE = Path("paper_trades_log.csv")
 STATUS_FILE = Path("bot_status.json")
+
+CSV_HEADERS = [
+    "TimeUTC", "Symbol", "Side", "Setup", "Score", "RSI", "RVOL",
+    "Entry", "SL", "TP1", "TP2", "Qty", "FeesEst", "Result",
+    "ExitPrice", "ExitTimeUTC", "PnLUSD", "PnLPct",
+]
+
+OPEN_RESULTS = {"SIGNAL_OPENED", "TP1_HIT", "OPEN", ""}
+WIN_RESULTS = {"TP2_HIT", "TP1_BE"}
+LOSS_RESULTS = {"SL_HIT"}
 
 
 # ==============================================================================
 # HELPERS & EXCHANGE SETUP
 # ==============================================================================
 def create_data_exchange() -> ccxt.binance:
-    """Public Binance fallback for non-US environments."""
     return ccxt.binance({"enableRateLimit": True})
 
 
 def _http_get_json(url: str, timeout: int = 12):
-    req = urllib.request.Request(url, headers={"User-Agent": "StructureBot/3.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "StructureBot/3.1"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -109,17 +116,38 @@ def _is_valid_base(base: str) -> bool:
     return b.isalnum()
 
 
+def _safe_float(val, default=0.0) -> float:
+    try:
+        if val is None or str(val).strip() == "":
+            return default
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _parse_iso(ts: str):
+    if not ts:
+        return None
+    try:
+        s = ts.strip()
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def _fmt_px(px: float) -> float:
+    return round(px, 6 if abs(px) < 1 else 4)
+
+
 # ==============================================================================
-# DYNAMIC AUTO-DISCOVERY UNIVERSE (TOP LIQUID COINS + AUTO NEW LISTINGS)
+# DYNAMIC AUTO-DISCOVERY UNIVERSE
 # ==============================================================================
 def discover_top_symbols(max_coins: int = MAX_COINS):
-    """
-    Fetches live 24h volume rankings from US-friendly public APIs in 1-2 calls:
-      1. Binance.US 24hr USDT ticker (best, single call, exact USDT volume)
-      2. Kraken AssetPairs + Ticker (US-friendly fallback)
-      3. Safe curated fallback list (25 major coins)
-    Always keeps CORE_SYMBOLS first, then adds highest-volume discovered coins.
-    """
     if not AUTO_DISCOVER:
         return CORE_SYMBOLS[:max_coins], "static_core"
 
@@ -135,11 +163,8 @@ def discover_top_symbols(max_coins: int = MAX_COINS):
                 base = sym[:-4]
                 if not _is_valid_base(base):
                     continue
-                try:
-                    qvol = float(item.get("quoteVolume") or 0.0)
-                    last_px = float(item.get("lastPrice") or 0.0)
-                except (TypeError, ValueError):
-                    continue
+                qvol = _safe_float(item.get("quoteVolume"))
+                last_px = _safe_float(item.get("lastPrice"))
                 if qvol > 50_000 and last_px > 0:
                     ranked.append((f"{base}/USDT", qvol))
             if ranked:
@@ -156,7 +181,7 @@ def discover_top_symbols(max_coins: int = MAX_COINS):
     except Exception as exc:
         print(f"  [WARN] Auto-discovery binance.us failed: {exc}")
 
-    # 2. Coinbase Exchange public products fallback (no volume sort, alphabetical + core first)
+    # 2. Coinbase Exchange fallback
     try:
         raw = _http_get_json("https://api.exchange.coinbase.com/products", timeout=15)
         if isinstance(raw, list) and len(raw) > 20:
@@ -170,7 +195,6 @@ def discover_top_symbols(max_coins: int = MAX_COINS):
             if cb_pairs:
                 selected = list(CORE_SYMBOLS)
                 seen = set(selected)
-                # Prefer known liquid majors from fallback list first, then newly listed ones
                 for pair in FALLBACK_SYMBOLS + cb_pairs:
                     if pair in cb_pairs and pair not in seen:
                         selected.append(pair)
@@ -181,21 +205,13 @@ def discover_top_symbols(max_coins: int = MAX_COINS):
     except Exception as exc:
         print(f"  [WARN] Auto-discovery coinbase failed: {exc}")
 
-    # 3. Safe fallback list
     return FALLBACK_SYMBOLS[:max_coins], "fallback"
 
 
 # ==============================================================================
 # GEO-BLOCK-PROOF PUBLIC CANDLE FETCHER
 # ==============================================================================
-def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataFrame:
-    """
-    Tries in order:
-      1. Binance.US (US-friendly, exact USDT pairs)
-      2. Coinbase Exchange (US-friendly)
-      3. Kraken public OHLC (US-friendly)
-      4. Binance.com fallback (non-US servers)
-    """
+def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120, min_rows: int = MIN_CANDLES) -> pd.DataFrame:
     pair = symbol.replace("/", "")
     base = symbol.split("/")[0]
     tf_map_binance = {"15m": "15m", "1h": "1h", "4h": "4h"}
@@ -213,7 +229,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
         iv = tf_map_binance.get(timeframe, "15m")
         url = f"https://api.binance.us/api/v3/klines?symbol={pair}&interval={iv}&limit={limit}"
         raw = _http_get_json(url)
-        if isinstance(raw, list) and len(raw) >= MIN_CANDLES:
+        if isinstance(raw, list) and len(raw) >= min_rows:
             df = pd.DataFrame([
                 [r[0], float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])]
                 for r in raw
@@ -229,7 +245,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
         gran = tf_map_cb.get(timeframe, 900)
         url = f"https://api.exchange.coinbase.com/products/{base}-USD/candles?granularity={gran}"
         raw = _http_get_json(url)
-        if isinstance(raw, list) and len(raw) >= MIN_CANDLES:
+        if isinstance(raw, list) and len(raw) >= min_rows:
             rows = sorted(raw[:limit], key=lambda x: x[0])
             df = pd.DataFrame([
                 [int(r[0]) * 1000, float(r[3]), float(r[2]), float(r[1]), float(r[4]), float(r[5])]
@@ -249,7 +265,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
         if not data.get("error"):
             res = data.get("result", {})
             key = next((k for k in res.keys() if k != "last"), None)
-            if key and len(res[key]) >= MIN_CANDLES:
+            if key and len(res[key]) >= min_rows:
                 rows = res[key][-limit:]
                 df = pd.DataFrame([
                     [int(r[0]) * 1000, float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[6])]
@@ -264,7 +280,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
     # 4. Binance.com fallback
     try:
         raw = ex.fetch_ohlcv(symbol, timeframe=timeframe, limit=limit)
-        if raw and len(raw) >= MIN_CANDLES:
+        if raw and len(raw) >= min_rows:
             df = pd.DataFrame(raw, columns=["timestamp", "open", "high", "low", "close", "volume"])
             df["dt"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
             df.attrs["source"] = "binance.com"
@@ -276,7 +292,7 @@ def fetch_candles(ex, symbol: str, timeframe: str, limit: int = 120) -> pd.DataF
 
 
 # ==============================================================================
-# PRO INDICATORS: ATR, EMA 20/50, RSI(14), RVOL, SWINGS
+# PRO INDICATORS
 # ==============================================================================
 def calc_atr(df: pd.DataFrame, length: int = ATR_LEN) -> pd.Series:
     prev_close = df["close"].shift(1)
@@ -325,7 +341,7 @@ def get_structure_state(df: pd.DataFrame) -> int:
 
 
 # ==============================================================================
-# CONFLUENCE SIGNAL ENGINE (4 SETUPS + SCORE 0-100)
+# CONFLUENCE SIGNAL ENGINE
 # ==============================================================================
 def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     closed_ltf = ltf_df.iloc[:-1].copy()
@@ -346,7 +362,6 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     v_avg = float(vol_sma.iloc[-1]) if not np.isnan(vol_sma.iloc[-1]) else 0.0
     rvol = float(closed_ltf["volume"].iloc[-1] / v_avg) if v_avg > 0 else 1.0
 
-    # HTF Bias combines Structure + EMA20/50
     htf_ema20 = float(calc_ema(closed_htf["close"], 20).iloc[-1])
     htf_ema50 = float(calc_ema(closed_htf["close"], 50).iloc[-1])
     htf_struct = get_structure_state(closed_htf)
@@ -381,11 +396,11 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
 
     buf = atr * ZONE_BUF_MULT
 
-    # Setup 1: Liquidity Sweep (SSL / BSL)
+    # Setup 1: Liquidity Sweep
     ssl_sweep = float(cur["low"]) < last_sl and price > last_sl and bull_candle
     bsl_sweep = float(cur["high"]) > last_sh and price < last_sh and bear_candle
 
-    # Setup 2: Multi-Bar S/R Flip / Retest (12-bar breakout window)
+    # Setup 2: Multi-Bar S/R Flip / Retest
     recent_closes = closed_ltf["close"].iloc[-13:-1].values
     broke_up = any(c > last_sh + buf for c in recent_closes)
     broke_dn = any(c < last_sl - buf for c in recent_closes)
@@ -396,7 +411,7 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     bull_pullback = ema20 > ema50 and float(cur["low"]) <= ema20 + atr * 0.2 and price > ema20 and bull_candle and 42 <= rsi <= 68
     bear_pullback = ema20 < ema50 and float(cur["high"]) >= ema20 - atr * 0.2 and price < ema20 and bear_candle and 32 <= rsi <= 58
 
-    # Setup 4: High-Volume Breakout (RVOL >= 1.15)
+    # Setup 4: High-Volume Breakout
     bull_break = price > last_sh + buf and prev["close"] <= last_sh + buf and rvol >= 1.15 and rsi < 72
     bear_break = price < last_sl - buf and prev["close"] >= last_sl - buf and rvol >= 1.15 and rsi > 28
 
@@ -444,7 +459,7 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
 
     status = {
         "symbol": symbol,
-        "price": round(price, 6 if price < 1 else 4),
+        "price": _fmt_px(price),
         "htf_bias": "BULL" if htf_bias == 1 else "BEAR" if htf_bias == -1 else "RANGE",
         "rsi": round(rsi, 1),
         "rvol": round(rvol, 2),
@@ -488,32 +503,240 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
 
 
 # ==============================================================================
-# CSV LOGGER, STATUS HEARTBEAT & POSITION SIZING
+# CSV STORAGE + AUTOMATIC SL / TP1 / TP2 / PnL TRACKER
 # ==============================================================================
 def ensure_csv():
     if not LOG_FILE.exists():
         with LOG_FILE.open("w", newline="", encoding="utf-8") as f:
-            csv.writer(f).writerow([
-                "TimeUTC", "Symbol", "Side", "Setup", "Score", "RSI", "RVOL",
-                "Entry", "SL", "TP1", "TP2", "Qty", "FeesEst", "Result"
-            ])
+            csv.writer(f).writerow(CSV_HEADERS)
 
 
-def log_trade(row: list):
-    with LOG_FILE.open("a", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(row)
-
-
-def count_today_trades() -> int:
-    if not LOG_FILE.exists():
-        return 0
-    today_str = datetime.now(timezone.utc).date().isoformat()
-    cnt = 0
+def load_trades() -> list:
+    ensure_csv()
+    rows = []
     with LOG_FILE.open("r", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            if (row.get("TimeUTC") or "").startswith(today_str):
-                cnt += 1
-    return cnt
+        for raw in csv.DictReader(f):
+            row = {h: (raw.get(h) or "").strip() for h in CSV_HEADERS}
+            if row["Symbol"]:
+                rows.append(row)
+    return rows
+
+
+def save_trades(rows: list):
+    with LOG_FILE.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_HEADERS)
+        writer.writeheader()
+        for r in rows:
+            writer.writerow({h: r.get(h, "") for h in CSV_HEADERS})
+
+
+def _calc_leg_pnl(side: str, entry: float, exit_px: float, qty: float) -> float:
+    """Net PnL for a position leg after entry + exit taker fees."""
+    gross = (exit_px - entry) * qty if side == "LONG" else (entry - exit_px) * qty
+    fees = (entry + exit_px) * qty * TAKER_FEE_RATE
+    return gross - fees
+
+
+def update_open_trades(rows: list, data_ex, latest_dfs: dict, now: datetime):
+    """
+    Replays all 15m candles since each trade opened (within last 120 bars)
+    and settles SL_HIT, TP1_HIT -> TP2_HIT / TP1_BE, plus computes live unrealized PnL.
+    """
+    open_positions = []
+    changed = False
+
+    for row in rows:
+        res = (row.get("Result") or "").strip().upper()
+        if res not in OPEN_RESULTS:
+            continue
+
+        sym = row["Symbol"]
+        side = (row.get("Side") or "LONG").upper()
+        entry = _safe_float(row["Entry"])
+        sl = _safe_float(row["SL"])
+        tp1 = _safe_float(row["TP1"])
+        tp2 = _safe_float(row["TP2"])
+        qty = _safe_float(row["Qty"])
+        open_dt = _parse_iso(row["TimeUTC"])
+        if entry <= 0 or qty <= 0 or sl <= 0:
+            continue
+
+        # Get 15m candles (reuse cached scan df if present)
+        df = latest_dfs.get(sym)
+        if df is None:
+            try:
+                df = fetch_candles(data_ex, sym, LTF, limit=120, min_rows=10)
+                latest_dfs[sym] = df
+            except Exception as exc:
+                print(f"  [WARN] Track {sym}: {exc}")
+                continue
+
+        if df is None or len(df) == 0:
+            continue
+
+        live_px = float(df["close"].iloc[-1])
+
+        # Filter candles at/after trade open timestamp
+        candles = df
+        if open_dt is not None:
+            after = df[df["dt"] >= open_dt - timedelta(minutes=15)]
+            if len(after) > 0:
+                candles = after
+
+        half_qty = qty * 0.5
+        tp1_hit = (res == "TP1_HIT")
+        closed_state = None
+        exit_px = None
+        exit_ts = None
+        realized_pnl = _safe_float(row["PnLUSD"], 0.0) if tp1_hit else 0.0
+
+        for _, bar in candles.iterrows():
+            hi = float(bar["high"])
+            lo = float(bar["low"])
+            bt = bar["dt"].isoformat()
+
+            if not tp1_hit:
+                # Conservative check: if SL and TP hit in same candle, SL counts first
+                sl_touched = (lo <= sl) if side == "LONG" else (hi >= sl)
+                tp1_touched = (hi >= tp1) if side == "LONG" else (lo <= tp1)
+                tp2_touched = (hi >= tp2) if side == "LONG" else (lo <= tp2)
+
+                if sl_touched:
+                    fill = sl * (1 - SLIPPAGE_RATE if side == "LONG" else 1 + SLIPPAGE_RATE)
+                    realized_pnl = _calc_leg_pnl(side, entry, fill, qty)
+                    closed_state = "SL_HIT"
+                    exit_px = fill
+                    exit_ts = bt
+                    break
+                if tp2_touched:
+                    p1 = _calc_leg_pnl(side, entry, tp1, half_qty)
+                    p2 = _calc_leg_pnl(side, entry, tp2, half_qty)
+                    realized_pnl = p1 + p2
+                    closed_state = "TP2_HIT"
+                    exit_px = (tp1 + tp2) * 0.5
+                    exit_ts = bt
+                    break
+                if tp1_touched:
+                    tp1_hit = True
+                    realized_pnl = _calc_leg_pnl(side, entry, tp1, half_qty)
+                    row["Result"] = "TP1_HIT"
+                    row["PnLUSD"] = str(round(realized_pnl, 2))
+                    row["PnLPct"] = str(round((realized_pnl / STARTING_EQUITY) * 100, 3))
+                    changed = True
+            else:
+                # Runner active (SL moved to Break-Even / Entry!)
+                be_touched = (lo <= entry) if side == "LONG" else (hi >= entry)
+                tp2_touched = (hi >= tp2) if side == "LONG" else (lo <= tp2)
+                if be_touched:
+                    p2 = _calc_leg_pnl(side, entry, entry, half_qty)
+                    realized_pnl = _calc_leg_pnl(side, entry, tp1, half_qty) + p2
+                    closed_state = "TP1_BE"
+                    exit_px = (tp1 + entry) * 0.5
+                    exit_ts = bt
+                    break
+                if tp2_touched:
+                    p2 = _calc_leg_pnl(side, entry, tp2, half_qty)
+                    realized_pnl = _calc_leg_pnl(side, entry, tp1, half_qty) + p2
+                    closed_state = "TP2_HIT"
+                    exit_px = (tp1 + tp2) * 0.5
+                    exit_ts = bt
+                    break
+
+        if closed_state:
+            row["Result"] = closed_state
+            row["ExitPrice"] = str(_fmt_px(exit_px))
+            row["ExitTimeUTC"] = exit_ts or now.isoformat()
+            row["PnLUSD"] = str(round(realized_pnl, 2))
+            row["PnLPct"] = str(round((realized_pnl / STARTING_EQUITY) * 100, 3))
+            changed = True
+            print(f"  [TRADE CLOSED] {sym} {side} -> {closed_state} | PnL: ${realized_pnl:+.2f}")
+        else:
+            rem_qty = half_qty if tp1_hit else qty
+            unreal = _calc_leg_pnl(side, entry, live_px, rem_qty)
+            open_positions.append({
+                "symbol": sym,
+                "side": side,
+                "status": "TP1_HIT" if tp1_hit else "SIGNAL_OPENED",
+                "entry": _fmt_px(entry),
+                "live_price": _fmt_px(live_px),
+                "sl": _fmt_px(entry if tp1_hit else sl),
+                "tp1": _fmt_px(tp1),
+                "tp2": _fmt_px(tp2),
+                "realized_partial_usd": round(realized_pnl, 2) if tp1_hit else 0.0,
+                "unrealized_pnl_usd": round(unreal, 2),
+                "total_est_pnl_usd": round((realized_pnl if tp1_hit else 0.0) + unreal, 2),
+            })
+
+    return open_positions, changed
+
+
+def compute_portfolio_summary(rows: list, open_positions: list, now: datetime) -> dict:
+    realized_pnl = 0.0
+    gross_wins = 0.0
+    gross_losses = 0.0
+    total_fees = 0.0
+    wins = 0
+    losses = 0
+    closed_trades = 0
+    daily_pnl = 0.0
+    weekly_pnl = 0.0
+
+    today_str = now.date().isoformat()
+    week_ago = now - timedelta(days=7)
+
+    for r in rows:
+        res = (r.get("Result") or "").strip().upper()
+        total_fees += _safe_float(r.get("FeesEst"), 0.0)
+        pnl = _safe_float(r.get("PnLUSD"), 0.0)
+
+        if res in WIN_RESULTS or res in LOSS_RESULTS:
+            closed_trades += 1
+            realized_pnl += pnl
+            if pnl > 0:
+                wins += 1
+                gross_wins += pnl
+            else:
+                losses += 1
+                gross_losses += abs(pnl)
+            exit_dt = _parse_iso(r.get("ExitTimeUTC") or r.get("TimeUTC"))
+            if exit_dt:
+                if exit_dt.date().isoformat() == today_str:
+                    daily_pnl += pnl
+                if exit_dt >= week_ago:
+                    weekly_pnl += pnl
+        elif res == "TP1_HIT":
+            # Partial profit already locked in
+            realized_pnl += pnl
+            gross_wins += max(0.0, pnl)
+            open_dt = _parse_iso(r.get("TimeUTC"))
+            if open_dt and open_dt.date().isoformat() == today_str:
+                daily_pnl += pnl
+            if open_dt and open_dt >= week_ago:
+                weekly_pnl += pnl
+
+    unrealized_pnl = sum(p.get("unrealized_pnl_usd", 0.0) for p in open_positions)
+    net_pnl = realized_pnl + unrealized_pnl
+    equity = STARTING_EQUITY + net_pnl
+    win_rate = (wins / closed_trades * 100.0) if closed_trades > 0 else 0.0
+    pf = (gross_wins / gross_losses) if gross_losses > 0 else (gross_wins if gross_wins > 0 else 0.0)
+
+    return {
+        "starting_equity": round(STARTING_EQUITY, 2),
+        "current_equity": round(equity, 2),
+        "realized_pnl_usd": round(realized_pnl, 2),
+        "unrealized_pnl_usd": round(unrealized_pnl, 2),
+        "net_pnl_usd": round(net_pnl, 2),
+        "total_fees_usd": round(total_fees, 2),
+        "total_trades": len(rows),
+        "open_trades": len(open_positions),
+        "closed_trades": closed_trades,
+        "wins": wins,
+        "losses": losses,
+        "win_rate_pct": round(win_rate, 1),
+        "profit_factor": round(pf, 2),
+        "daily_pnl_pct": round((daily_pnl / STARTING_EQUITY) * 100.0, 2),
+        "weekly_pnl_pct": round((weekly_pnl / STARTING_EQUITY) * 100.0, 2),
+    }
 
 
 def calculate_size(equity: float, entry: float, sl: float) -> float:
@@ -530,9 +753,10 @@ def scan_one_symbol(data_ex, sym: str):
     try:
         ltf_df = fetch_candles(data_ex, sym, LTF, limit=120)
         htf_df = fetch_candles(data_ex, sym, HTF, limit=120)
-        return analyze_symbol(sym, ltf_df, htf_df)
+        sig, st = analyze_symbol(sym, ltf_df, htf_df)
+        return sig, st, ltf_df
     except Exception as exc:
-        return None, {"symbol": sym, "reason": f"skipped: {str(exc)[:80]}", "long_score": 0, "short_score": 0}
+        return None, {"symbol": sym, "reason": f"skipped: {str(exc)[:80]}", "long_score": 0, "short_score": 0}, None
 
 
 # ==============================================================================
@@ -545,80 +769,128 @@ def main():
 
     ensure_csv()
     data_ex = create_data_exchange()
-    equity = STARTING_EQUITY
 
     while True:
         t0 = time.time()
         now = datetime.now(timezone.utc)
-        today_trades = count_today_trades()
-        symbols, uni_source = discover_top_symbols(MAX_COINS)
+        today_str = now.date().isoformat()
+        rows = load_trades()
+        today_trades = sum(1 for r in rows if (r.get("TimeUTC") or "").startswith(today_str))
 
-        print(f"[STRUCTUREBOT v3] Universe: {len(symbols)} coins (source={uni_source}) | MIN_SCORE={MIN_SCORE} | DRY_RUN={DRY_RUN}")
+        symbols, uni_source = discover_top_symbols(MAX_COINS)
+        print(f"[STRUCTUREBOT v3.1] Universe: {len(symbols)} coins ({uni_source}) | Open/Total: {len(rows)} | Today: {today_trades}/{MAX_TRADES_PER_DAY}")
 
         scan_results = []
         signals_found = []
+        latest_dfs = {}
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=SCAN_WORKERS) as pool:
             futures = {pool.submit(scan_one_symbol, data_ex, sym): sym for sym in symbols}
             for fut in concurrent.futures.as_completed(futures):
-                sig, st = fut.result()
+                sig, st, ltf_df = fut.result()
                 scan_results.append(st)
+                if ltf_df is not None:
+                    latest_dfs[st["symbol"]] = ltf_df
                 if sig:
                     signals_found.append(sig)
 
-        # Sort by highest confluence score first so the best setups appear at the top
         scan_results.sort(
             key=lambda x: max(x.get("long_score", 0), x.get("short_score", 0)),
             reverse=True,
         )
-
         valid_count = sum(1 for r in scan_results if "price" in r)
-        for st in scan_results[:10]:
-            print(
-                f"  {st['symbol']:10s} | ${str(st.get('price', 0)):>10s} | "
-                f"{st.get('htf_bias', '?'):5s} | RSI {st.get('rsi', 0):4.1f} | "
-                f"RVOL {st.get('rvol', 0):.2f} | L:{st.get('long_score', 0):3d} S:{st.get('short_score', 0):3d} | {st.get('reason')}"
-            )
 
-        # Pick highest-confluence signal if daily trade limit allows
+        # 1. Update all existing OPEN trades (SL / TP1 / TP2 / BE / Live Floating PnL)
+        open_positions, csv_changed = update_open_trades(rows, data_ex, latest_dfs, now)
+
+        # 2. Compute current equity for accurate position sizing
+        portfolio_pre = compute_portfolio_summary(rows, open_positions, now)
+        equity = max(100.0, portfolio_pre["current_equity"])
+
+        # 3. Open at most 1 new highest-confluence trade if daily limit allows
         taken = None
         if signals_found and today_trades < MAX_TRADES_PER_DAY:
-            best = sorted(signals_found, key=lambda x: x["score"], reverse=True)[0]
-            entry = best["entry"] * (1 + SLIPPAGE_RATE if best["side"] == "LONG" else 1 - SLIPPAGE_RATE)
-            sl = best["sl"]
-            sl_dist = abs(entry - sl)
-            qty = calculate_size(equity, entry, sl)
-            if qty > 0 and sl_dist > 0:
-                tp1 = entry + sl_dist * TP1_RR if best["side"] == "LONG" else entry - sl_dist * TP1_RR
-                tp2 = entry + sl_dist * TP2_RR if best["side"] == "LONG" else entry - sl_dist * TP2_RR
-                fees_est = qty * entry * TAKER_FEE_RATE * 2
-                decimals = 6 if entry < 1 else 4
-                log_trade([
-                    now.isoformat(), best["symbol"], best["side"], best["setup"],
-                    best["score"], best["rsi"], best["rvol"],
-                    round(entry, decimals), round(sl, decimals), round(tp1, decimals), round(tp2, decimals),
-                    qty, round(fees_est, 4), "SIGNAL_OPENED"
-                ])
-                taken = f"{best['side']} {best['symbol']} ({best['setup']}, score {best['score']})"
-                print(f"[TRADE LOGGED] {taken}")
+            # Avoid duplicating an already-open trade on the exact same coin
+            open_syms = {p["symbol"] for p in open_positions}
+            candidates = [s for s in signals_found if s["symbol"] not in open_syms]
+            if candidates:
+                best = sorted(candidates, key=lambda x: x["score"], reverse=True)[0]
+                entry = best["entry"] * (1 + SLIPPAGE_RATE if best["side"] == "LONG" else 1 - SLIPPAGE_RATE)
+                sl = best["sl"]
+                sl_dist = abs(entry - sl)
+                qty = calculate_size(equity, entry, sl)
+                if qty > 0 and sl_dist > 0:
+                    tp1 = entry + sl_dist * TP1_RR if best["side"] == "LONG" else entry - sl_dist * TP1_RR
+                    tp2 = entry + sl_dist * TP2_RR if best["side"] == "LONG" else entry - sl_dist * TP2_RR
+                    fees_est = qty * entry * TAKER_FEE_RATE * 2
+                    new_row = {
+                        "TimeUTC": now.isoformat(),
+                        "Symbol": best["symbol"],
+                        "Side": best["side"],
+                        "Setup": best["setup"],
+                        "Score": str(best["score"]),
+                        "RSI": str(best["rsi"]),
+                        "RVOL": str(best["rvol"]),
+                        "Entry": str(_fmt_px(entry)),
+                        "SL": str(_fmt_px(sl)),
+                        "TP1": str(_fmt_px(tp1)),
+                        "TP2": str(_fmt_px(tp2)),
+                        "Qty": str(qty),
+                        "FeesEst": str(round(fees_est, 4)),
+                        "Result": "SIGNAL_OPENED",
+                        "ExitPrice": "",
+                        "ExitTimeUTC": "",
+                        "PnLUSD": "",
+                        "PnLPct": "",
+                    }
+                    rows.append(new_row)
+                    csv_changed = True
+                    today_trades += 1
+                    open_positions.append({
+                        "symbol": best["symbol"],
+                        "side": best["side"],
+                        "status": "SIGNAL_OPENED",
+                        "entry": _fmt_px(entry),
+                        "live_price": _fmt_px(entry),
+                        "sl": _fmt_px(sl),
+                        "tp1": _fmt_px(tp1),
+                        "tp2": _fmt_px(tp2),
+                        "realized_partial_usd": 0.0,
+                        "unrealized_pnl_usd": round(-fees_est * 0.5, 2),
+                        "total_est_pnl_usd": round(-fees_est * 0.5, 2),
+                    })
+                    taken = f"{best['side']} {best['symbol']} ({best['setup']}, score {best['score']})"
+                    print(f"[TRADE LOGGED] {taken}")
 
+        # Always save CSV if upgraded headers or any trade updated/added
+        if csv_changed or True:
+            save_trades(rows)
+
+        portfolio = compute_portfolio_summary(rows, open_positions, now)
         elapsed = round(time.time() - t0, 1)
+
         STATUS_FILE.write_text(json.dumps({
-            "version": "3.0",
+            "version": "3.1",
             "last_run_utc": now.isoformat(),
             "elapsed_sec": elapsed,
             "universe_source": uni_source,
             "universe_size": len(symbols),
             "coins_scanned_ok": valid_count,
             "min_score": MIN_SCORE,
-            "trades_today": today_trades + (1 if taken else 0),
+            "trades_today": today_trades,
             "max_trades_per_day": MAX_TRADES_PER_DAY,
             "last_signal_taken": taken,
+            "portfolio": portfolio,
+            "open_positions": open_positions,
             "top_10_coins": scan_results[:10],
         }, indent=2), encoding="utf-8")
 
         if args.once:
-            print(f"[DONE] Scanned {valid_count}/{len(symbols)} coins in {elapsed}s -> bot_status.json")
+            print(
+                f"[DONE v3.1] {valid_count}/{len(symbols)} coins in {elapsed}s | "
+                f"Equity: ${portfolio['current_equity']} | Net PnL: ${portfolio['net_pnl_usd']:+.2f} | "
+                f"Open: {portfolio['open_trades']} | W/L: {portfolio['wins']}/{portfolio['losses']}"
+            )
             break
         time.sleep(POLL_SECONDS)
 
