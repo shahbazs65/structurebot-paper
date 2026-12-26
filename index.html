@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StructureBot Paper Trading</title>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#070b14">
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Crypto Paper Trading Bot Dashboard</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -111,6 +108,9 @@
       <button type="button" data-tab="overview" class="nav-tab flex items-center gap-1.5 border-b-2 border-emerald-400 px-3 py-2 text-xs font-semibold text-emerald-400 whitespace-nowrap">
         <i data-lucide="layout-dashboard" class="h-3.5 w-3.5"></i> Dashboard
       </button>
+      <button type="button" data-tab="cloud" class="nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap">
+        <i data-lucide="cloud" class="h-3.5 w-3.5 text-emerald-400"></i> Cloud Bot <span id="tab-cloud-count" class="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">0</span>
+      </button>
       <button type="button" data-tab="journal" class="nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap">
         <i data-lucide="scroll-text" class="h-3.5 w-3.5"></i> Trade Log <span id="tab-trade-count" class="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">0</span>
       </button>
@@ -191,6 +191,47 @@
 
     <!-- TAB 1: OVERVIEW & LIVE CHART -->
     <section id="tab-overview" class="space-y-4">
+      <!-- Live GitHub Cloud Bot Sync Card (always runs 24/7 even when app is closed) -->
+      <div class="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="cloud-dot" class="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="cloud-title" class="text-xs sm:text-sm font-bold text-white">GitHub Cloud Bot: Syncing…</span>
+                <span id="cloud-version" class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">v—</span>
+              </div>
+              <div id="cloud-subtitle" class="text-[11px] text-slate-400 mt-0.5">Auto-runs every 15m via cron-job.org even when this app is closed</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btn-cloud-sync" onclick="syncCloudBot(true)" class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 transition">
+              <i data-lucide="refresh-cw" class="h-3 w-3"></i> Sync
+            </button>
+            <button type="button" onclick="openCloudTab()" class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 hover:bg-surface-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition">
+              View All <i data-lucide="arrow-right" class="h-3 w-3"></i>
+            </button>
+          </div>
+        </div>
+        <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+          <div class="rounded-xl bg-surface-900/80 border border-slate-800/80 px-2.5 py-2">
+            <div class="text-slate-400 text-[10px]">Last Cloud Scan</div>
+            <div id="cloud-last-run" class="font-bold text-white tabular-nums mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-surface-900/80 border border-slate-800/80 px-2.5 py-2">
+            <div class="text-slate-400 text-[10px]">Auto-Universe</div>
+            <div id="cloud-universe" class="font-bold text-cyan-300 tabular-nums mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-surface-900/80 border border-slate-800/80 px-2.5 py-2">
+            <div class="text-slate-400 text-[10px]">Today (Cloud Bot)</div>
+            <div id="cloud-today" class="font-bold text-emerald-400 tabular-nums mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-surface-900/80 border border-slate-800/80 px-2.5 py-2">
+            <div class="text-slate-400 text-[10px]">Total Logged Trades</div>
+            <div id="cloud-total-trades" class="font-bold text-amber-300 tabular-nums mt-0.5">—</div>
+          </div>
+        </div>
+      </div>
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <!-- Main Candlestick Chart -->
         <div class="xl:col-span-8 rounded-2xl border border-slate-800 bg-surface-900 p-3 sm:p-4 flex flex-col">
@@ -386,6 +427,108 @@
     </section>
 
     <!-- TAB 2: TRADE JOURNAL -->
+    <!-- TAB CLOUD: LIVE GITHUB BOT TRADES, PnL & TOP 10 SCANNER -->
+    <section id="tab-cloud" class="hidden space-y-4">
+      <!-- Cloud Portfolio Summary Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="rounded-xl border border-slate-800 bg-surface-900 p-3">
+          <div class="text-[10px] font-semibold uppercase text-slate-400">Cloud Equity</div>
+          <div id="cs-equity" class="mt-1 text-base font-bold text-white tabular-nums">$1,000.00</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-surface-900 p-3">
+          <div class="text-[10px] font-semibold uppercase text-slate-400">Realized PnL</div>
+          <div id="cs-realized" class="mt-1 text-base font-bold text-slate-200 tabular-nums">$0.00</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-surface-900 p-3">
+          <div class="text-[10px] font-semibold uppercase text-slate-400">Open (Floating)</div>
+          <div id="cs-unrealized" class="mt-1 text-base font-bold text-cyan-300 tabular-nums">$0.00</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-surface-900 p-3">
+          <div class="text-[10px] font-semibold uppercase text-slate-400">Win Rate</div>
+          <div id="cs-winrate" class="mt-1 text-base font-bold text-emerald-400 tabular-nums">0.0%</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-surface-900 p-3">
+          <div class="text-[10px] font-semibold uppercase text-slate-400">Open / Closed</div>
+          <div id="cs-counts" class="mt-1 text-base font-bold text-amber-300 tabular-nums">0 / 0</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-surface-900 p-3">
+          <div class="text-[10px] font-semibold uppercase text-slate-400">Total Fees Est</div>
+          <div id="cs-fees" class="mt-1 text-base font-bold text-slate-300 tabular-nums">$0.00</div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="cloud" class="h-4 w-4 text-emerald-400"></i> Live Cloud Auto-Trades &amp; Profit/Loss
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Synced automatically from <code class="text-emerald-300">paper_trades_log.csv</code> + live SL/TP1/TP2 tracker (newest first)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="cloud-tab-status" class="text-[11px] text-slate-400">Waiting…</span>
+            <button type="button" onclick="syncCloudBot(true)" class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition">
+              <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> Refresh
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto mt-3">
+          <table class="w-full text-left text-[11px] min-w-[920px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-2 pr-2 font-semibold">Time (Local)</th>
+                <th class="py-2 px-2 font-semibold">Symbol</th>
+                <th class="py-2 px-2 font-semibold">Side</th>
+                <th class="py-2 px-2 font-semibold">Setup</th>
+                <th class="py-2 px-2 font-semibold">Score</th>
+                <th class="py-2 px-2 font-semibold">Entry</th>
+                <th class="py-2 px-2 font-semibold">SL</th>
+                <th class="py-2 px-2 font-semibold">TP1 / TP2</th>
+                <th class="py-2 px-2 font-semibold">Exit / Live</th>
+                <th class="py-2 px-2 font-semibold">PnL ($)</th>
+                <th class="py-2 px-2 font-semibold">Fees</th>
+                <th class="py-2 pl-2 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody id="cloud-trades-body" class="divide-y divide-slate-800/70">
+              <tr><td colspan="12" class="py-6 text-center text-slate-500">Loading live cloud trades from GitHub…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="radar" class="h-4 w-4 text-cyan-400"></i> Top 10 Auto-Scanned Coins
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Live from <code class="text-cyan-300">bot_status.json</code> — sorted by highest confluence score (min score: <span id="cloud-min-score">60</span>)</p>
+          </div>
+          <span id="cloud-scan-meta" class="text-[11px] text-slate-400">—</span>
+        </div>
+        <div class="overflow-x-auto mt-3">
+          <table class="w-full text-left text-[11px] min-w-[680px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-2 pr-2 font-semibold">Symbol</th>
+                <th class="py-2 px-2 font-semibold">Price</th>
+                <th class="py-2 px-2 font-semibold">HTF Bias</th>
+                <th class="py-2 px-2 font-semibold">RSI</th>
+                <th class="py-2 px-2 font-semibold">RVOL</th>
+                <th class="py-2 px-2 font-semibold">Long Score</th>
+                <th class="py-2 px-2 font-semibold">Short Score</th>
+                <th class="py-2 pl-2 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody id="cloud-coins-body" class="divide-y divide-slate-800/70">
+              <tr><td colspan="8" class="py-6 text-center text-slate-500">Loading scanner snapshot…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-journal" class="hidden space-y-4">
       <div class="rounded-2xl border border-slate-800 bg-surface-900 p-4">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -1775,7 +1918,7 @@
           b.className = 'nav-tab flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 whitespace-nowrap';
         });
         btn.className = 'nav-tab flex items-center gap-1.5 border-b-2 border-emerald-400 px-3 py-2 text-xs font-semibold text-emerald-400 whitespace-nowrap';
-        ['overview', 'journal', 'levels', 'calculator', 'settings'].forEach(t => {
+        ['overview', 'cloud', 'journal', 'levels', 'calculator', 'settings'].forEach(t => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         });
         if (tab === 'overview') drawCandleChart();
@@ -2111,7 +2254,286 @@
       restartTimer();
       // Auto-attempt live public Binance klines on load
       tryBinanceFeed();
+      // Auto-sync live GitHub Cloud Bot status & real paper trades
+      syncCloudBot(false);
+      setInterval(() => syncCloudBot(false), 60000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) syncCloudBot(false);
+      });
     });
+
+    // =========================================================================
+    // LIVE GITHUB CLOUD BOT SYNC (bot_status.json + paper_trades_log.csv)
+    // =========================================================================
+    const CLOUD_RAW_BASE = 'https://raw.githubusercontent.com/shahbazs65/structurebot-paper/main';
+
+    function openCloudTab() {
+      const btn = document.querySelector('.nav-tab[data-tab="cloud"]');
+      if (btn) btn.click();
+    }
+
+    async function fetchCloudFile(filename) {
+      const bust = `?t=${Date.now()}`;
+      const urls = [
+        `${CLOUD_RAW_BASE}/${filename}${bust}`,
+        `./${filename}${bust}`,
+      ];
+      let lastErr = null;
+      for (const u of urls) {
+        try {
+          const resp = await fetch(u, { cache: 'no-store' });
+          if (resp.ok) return await resp.text();
+          lastErr = new Error(`HTTP ${resp.status}`);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('Network error');
+    }
+
+    function parseSimpleCsv(text) {
+      const lines = (text || '').trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(',').map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const cols = line.split(',');
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = (cols[i] || '').trim(); });
+        return obj;
+      });
+    }
+
+    function fmtLocalTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function fmtAgo(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      const sec = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+      if (sec < 60) return `${sec}s ago`;
+      const min = Math.floor(sec / 60);
+      if (min < 60) return `${min}m ago`;
+      const hr = Math.floor(min / 60);
+      return `${hr}h ${min % 60}m ago`;
+    }
+
+    function fmtSignedUsd(val) {
+      const n = Number(val || 0);
+      const sign = n > 0 ? '+' : n < 0 ? '-' : '';
+      return `${sign}$${Math.abs(n).toFixed(2)}`;
+    }
+
+    function statusBadge(rawStatus) {
+      const s = (rawStatus || 'SIGNAL_OPENED').toUpperCase();
+      if (s === 'TP2_HIT') return ['TP2 WIN', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'];
+      if (s === 'TP1_BE') return ['TP1 + BE', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'];
+      if (s === 'TP1_HIT') return ['TP1 HIT', 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'];
+      if (s === 'SL_HIT') return ['SL LOSS', 'bg-rose-500/20 text-rose-300 border-rose-500/30'];
+      return ['OPEN', 'bg-amber-500/20 text-amber-300 border-amber-500/30'];
+    }
+
+    async function syncCloudBot(manual) {
+      const dot = document.getElementById('cloud-dot');
+      const title = document.getElementById('cloud-title');
+      const tabStatus = document.getElementById('cloud-tab-status');
+      if (manual && tabStatus) tabStatus.textContent = 'Refreshing…';
+
+      try {
+        const [statusTxt, csvTxt] = await Promise.all([
+          fetchCloudFile('bot_status.json'),
+          fetchCloudFile('paper_trades_log.csv'),
+        ]);
+
+        const status = JSON.parse(statusTxt);
+        const rows = parseSimpleCsv(csvTxt).reverse(); // newest first
+        const p = status.portfolio || null;
+        const openPositions = status.open_positions || [];
+
+        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0';
+        if (title) title.textContent = 'GitHub Cloud Bot: LIVE (24/7 Auto)';
+        const verEl = document.getElementById('cloud-version');
+        if (verEl) verEl.textContent = `v${status.version || '3.1'}`;
+
+        const lastRun = status.last_run_utc;
+        const ago = fmtAgo(lastRun);
+        const lrEl = document.getElementById('cloud-last-run');
+        if (lrEl) lrEl.textContent = ago ? `${ago}` : fmtLocalTime(lastRun);
+        const subEl = document.getElementById('cloud-subtitle');
+        if (subEl) subEl.textContent = `Last update: ${fmtLocalTime(lastRun)} • Auto-runs every 15m even when closed`;
+
+        const uniEl = document.getElementById('cloud-universe');
+        if (uniEl) {
+          const ok = status.coins_scanned_ok ?? (status.coins ? status.coins.length : '—');
+          const tot = status.universe_size ?? ok;
+          uniEl.textContent = `${ok}/${tot} (${status.universe_source || 'live'})`;
+        }
+        const tdEl = document.getElementById('cloud-today');
+        if (tdEl) tdEl.textContent = `${status.trades_today ?? 0} / ${status.max_trades_per_day ?? 3}`;
+        const ttEl = document.getElementById('cloud-total-trades');
+        if (ttEl) ttEl.textContent = String(rows.length);
+        const badgeEl = document.getElementById('tab-cloud-count');
+        if (badgeEl) badgeEl.textContent = String(rows.length);
+
+        const minScoreEl = document.getElementById('cloud-min-score');
+        if (minScoreEl) minScoreEl.textContent = String(status.min_score ?? 60);
+        const metaEl = document.getElementById('cloud-scan-meta');
+        if (metaEl) metaEl.textContent = `${status.elapsed_sec ? status.elapsed_sec + 's • ' : ''}${fmtLocalTime(lastRun)}`;
+        if (tabStatus) tabStatus.textContent = `Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+        // Update Cloud Portfolio Summary Strip + Top Dashboard KPI Cards (when v3.1 portfolio exists)
+        if (p) {
+          const eq = Number(p.current_equity ?? 1000);
+          const real = Number(p.realized_pnl_usd ?? 0);
+          const unreal = Number(p.unrealized_pnl_usd ?? 0);
+          const net = Number(p.net_pnl_usd ?? (real + unreal));
+          const fees = Number(p.total_fees_usd ?? 0);
+          const wr = Number(p.win_rate_pct ?? 0);
+          const pf = Number(p.profit_factor ?? 0);
+          const dpct = Number(p.daily_pnl_pct ?? 0);
+          const wpct = Number(p.weekly_pnl_pct ?? 0);
+
+          const csEq = document.getElementById('cs-equity');
+          if (csEq) csEq.textContent = `$${eq.toFixed(2)}`;
+          const csReal = document.getElementById('cs-realized');
+          if (csReal) {
+            csReal.textContent = fmtSignedUsd(real);
+            csReal.className = `mt-1 text-base font-bold tabular-nums ${real > 0 ? 'text-emerald-400' : real < 0 ? 'text-rose-400' : 'text-slate-200'}`;
+          }
+          const csUnr = document.getElementById('cs-unrealized');
+          if (csUnr) {
+            csUnr.textContent = fmtSignedUsd(unreal);
+            csUnr.className = `mt-1 text-base font-bold tabular-nums ${unreal > 0 ? 'text-emerald-300' : unreal < 0 ? 'text-rose-300' : 'text-cyan-300'}`;
+          }
+          const csWr = document.getElementById('cs-winrate');
+          if (csWr) csWr.textContent = `${wr.toFixed(1)}%`;
+          const csCnt = document.getElementById('cs-counts');
+          if (csCnt) csCnt.textContent = `${p.open_trades ?? 0} / ${p.closed_trades ?? 0}`;
+          const csFees = document.getElementById('cs-fees');
+          if (csFees) csFees.textContent = `$${fees.toFixed(2)}`;
+
+          // Sync TOP Dashboard KPI cards directly with live Cloud Bot!
+          const kEq = document.getElementById('kpi-equity');
+          if (kEq) kEq.textContent = `$${eq.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          const kEqSub = document.getElementById('kpi-equity-sub');
+          if (kEqSub) kEqSub.textContent = `Cloud Start: $${Number(p.starting_equity ?? 1000).toFixed(0)} • Open: ${p.open_trades ?? 0}`;
+
+          const kNet = document.getElementById('kpi-netpnl');
+          if (kNet) {
+            kNet.textContent = fmtSignedUsd(net);
+            kNet.className = `mt-1 text-lg sm:text-xl font-bold tabular-nums ${net > 0 ? 'text-emerald-400' : net < 0 ? 'text-rose-400' : 'text-slate-200'}`;
+          }
+          const kFees = document.getElementById('kpi-fees-sub');
+          if (kFees) kFees.textContent = `Fees: $${fees.toFixed(2)} • Open: ${fmtSignedUsd(unreal)}`;
+
+          const kWr = document.getElementById('kpi-winrate');
+          if (kWr) kWr.textContent = `${wr.toFixed(1)}%`;
+          const kWrSub = document.getElementById('kpi-winrate-sub');
+          if (kWrSub) kWrSub.textContent = `${p.wins ?? 0}W / ${p.losses ?? 0}L • PF: ${pf.toFixed(2)}`;
+
+          const kDp = document.getElementById('kpi-daily-pnl');
+          if (kDp) {
+            kDp.textContent = `${dpct >= 0 ? '+' : ''}${dpct.toFixed(2)}%`;
+            kDp.className = `mt-1 text-lg sm:text-xl font-bold tabular-nums ${dpct > 0 ? 'text-emerald-400' : dpct < 0 ? 'text-rose-400' : 'text-white'}`;
+          }
+          const bar = document.getElementById('daily-limit-bar');
+          if (bar) {
+            const pct = Math.min(100, Math.abs(dpct) / 3.0 * 100);
+            bar.style.width = `${pct}%`;
+            bar.className = `h-full rounded-full transition-all ${dpct < 0 ? 'bg-rose-500' : 'bg-emerald-500'}`;
+          }
+          const kDSub = document.getElementById('kpi-daily-sub');
+          if (kDSub) kDSub.textContent = `Day: -3% • Wk: ${wpct >= 0 ? '+' : ''}${wpct.toFixed(1)}%/-7% • ${status.trades_today ?? 0}/${status.max_trades_per_day ?? 3}`;
+        }
+
+        // Map open positions for instant floating PnL matching
+        const openMap = {};
+        openPositions.forEach(op => {
+          openMap[`${op.symbol}|${op.side}`] = op;
+        });
+
+        // Render Cloud Trades table
+        const tBody = document.getElementById('cloud-trades-body');
+        if (tBody) {
+          if (!rows.length) {
+            tBody.innerHTML = '<tr><td colspan="12" class="py-6 text-center text-slate-500">No cloud trades logged yet. Waiting for next score >= ' + (status.min_score ?? 60) + ' setup.</td></tr>';
+          } else {
+            tBody.innerHTML = rows.map(r => {
+              const isLong = (r.Side || '').toUpperCase() === 'LONG';
+              const sideCls = isLong ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30';
+              const [badgeText, badgeCls] = statusBadge(r.Result);
+              const isOpen = (r.Result || '').toUpperCase() === 'SIGNAL_OPENED' || (r.Result || '').toUpperCase() === 'TP1_HIT' || !r.Result;
+              const liveMatch = isOpen ? openMap[`${r.Symbol}|${(r.Side || '').toUpperCase()}`] : null;
+
+              let exitDisplay = r.ExitPrice || '—';
+              let pnlHtml = '<span class="text-slate-500">—</span>';
+              if (!isOpen && r.PnLUSD !== undefined && r.PnLUSD !== '') {
+                const pv = Number(r.PnLUSD);
+                const pCls = pv > 0 ? 'text-emerald-400 font-bold' : pv < 0 ? 'text-rose-400 font-bold' : 'text-slate-300';
+                pnlHtml = `<span class="${pCls}">${fmtSignedUsd(pv)}</span>`;
+              } else if (liveMatch) {
+                exitDisplay = `${liveMatch.live_price} <span class="text-[9px] text-cyan-400">LIVE</span>`;
+                const uv = Number(liveMatch.total_est_pnl_usd ?? liveMatch.unrealized_pnl_usd ?? 0);
+                const uCls = uv > 0 ? 'text-emerald-300 font-semibold' : uv < 0 ? 'text-rose-300 font-semibold' : 'text-cyan-300';
+                pnlHtml = `<span class="${uCls}">${fmtSignedUsd(uv)}</span>`;
+              }
+
+              return `
+                <tr class="hover:bg-slate-800/40 transition">
+                  <td class="py-2 pr-2 whitespace-nowrap text-slate-300">${fmtLocalTime(r.TimeUTC)}</td>
+                  <td class="py-2 px-2 font-bold text-white whitespace-nowrap">${r.Symbol || ''}</td>
+                  <td class="py-2 px-2 whitespace-nowrap"><span class="rounded border px-1.5 py-0.5 text-[10px] font-bold ${sideCls}">${r.Side || ''}</span></td>
+                  <td class="py-2 px-2 text-slate-300 whitespace-nowrap">${r.Setup || ''}</td>
+                  <td class="py-2 px-2 font-bold text-cyan-300 tabular-nums">${r.Score || ''}</td>
+                  <td class="py-2 px-2 tabular-nums text-white">${r.Entry || ''}</td>
+                  <td class="py-2 px-2 tabular-nums text-rose-300">${r.SL || ''}</td>
+                  <td class="py-2 px-2 tabular-nums text-emerald-300 whitespace-nowrap">${r.TP1 || ''} / ${r.TP2 || ''}</td>
+                  <td class="py-2 px-2 tabular-nums text-slate-200 whitespace-nowrap">${exitDisplay}</td>
+                  <td class="py-2 px-2 tabular-nums whitespace-nowrap">${pnlHtml}</td>
+                  <td class="py-2 px-2 tabular-nums text-amber-300">$${r.FeesEst || '0'}</td>
+                  <td class="py-2 pl-2 whitespace-nowrap"><span class="rounded border px-1.5 py-0.5 text-[10px] font-bold ${badgeCls}">${badgeText}</span></td>
+                </tr>`;
+            }).join('');
+          }
+        }
+
+        // Render Top 10 Scanner table
+        const cBody = document.getElementById('cloud-coins-body');
+        const coins = status.top_10_coins || status.coins || [];
+        if (cBody) {
+          if (!coins.length) {
+            cBody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-500">No coin scan data found.</td></tr>';
+          } else {
+            const minS = Number(status.min_score ?? 60);
+            cBody.innerHTML = coins.map(c => {
+              const bias = c.htf_bias || '—';
+              const biasCls = bias === 'BULL' ? 'text-emerald-400' : bias === 'BEAR' ? 'text-rose-400' : 'text-amber-300';
+              const lCls = Number(c.long_score || 0) >= minS ? 'text-emerald-300 font-bold' : 'text-slate-300';
+              const sCls = Number(c.short_score || 0) >= minS ? 'text-rose-300 font-bold' : 'text-slate-300';
+              return `
+                <tr class="hover:bg-slate-800/40 transition">
+                  <td class="py-2 pr-2 font-bold text-white whitespace-nowrap">${c.symbol || ''}</td>
+                  <td class="py-2 px-2 tabular-nums text-slate-200">${c.price ?? '—'}</td>
+                  <td class="py-2 px-2 font-semibold ${biasCls}">${bias}</td>
+                  <td class="py-2 px-2 tabular-nums text-slate-300">${c.rsi ?? '—'}</td>
+                  <td class="py-2 px-2 tabular-nums text-slate-300">${c.rvol ?? '—'}</td>
+                  <td class="py-2 px-2 tabular-nums ${lCls}">${c.long_score ?? 0}</td>
+                  <td class="py-2 px-2 tabular-nums ${sCls}">${c.short_score ?? 0}</td>
+                  <td class="py-2 pl-2 text-slate-400 whitespace-nowrap">${c.reason || 'scanning'}</td>
+                </tr>`;
+            }).join('');
+          }
+        }
+      } catch (err) {
+        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-rose-400 shrink-0';
+        if (title) title.textContent = 'GitHub Cloud Bot: Sync Error';
+        if (tabStatus) tabStatus.textContent = `Error: ${err.message}`;
+      }
+    }
   </script>
 </body>
 </html>
