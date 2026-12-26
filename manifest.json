@@ -1,9 +1,18 @@
 {
-  "name": "StructureBot Paper Trading",
+  "name": "StructureBot Paper",
   "short_name": "StructureBot",
+  "description": "24/7 Auto-Discovery Crypto Paper Trading Bot & Live Cloud Dashboard",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#070b14",
-  "theme_color": "#10b981",
-  "description": "Free Crypto Paper Trading Bot Dashboard (Market Structure, S/R Zones, Liquidity Sweeps, Risk Management)"
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
