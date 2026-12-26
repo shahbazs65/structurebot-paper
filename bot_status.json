@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-26T17:00:57.533446+00:00",
-  "elapsed_sec": 5.9,
+  "last_run_utc": "2026-12-26T17:15:47.043384+00:00",
+  "elapsed_sec": 6.0,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -40,6 +40,17 @@
       "reason": "LONG (HTF Bull+EQL/SSL Sweep)"
     },
     {
+      "symbol": "BTC/USDT",
+      "price": 49426.03,
+      "htf_bias": "BULL",
+      "rsi": 57.5,
+      "rvol": 0.57,
+      "long_score": 65,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
       "symbol": "FLOKI8/USDT",
       "price": 5.2e-05,
       "htf_bias": "BULL",
@@ -62,11 +73,44 @@
       "reason": "scanning"
     },
     {
-      "symbol": "BTC/USDT",
-      "price": 49365.21,
+      "symbol": "ETH/USDT",
+      "price": 1578.87,
       "htf_bias": "BULL",
-      "rsi": 53.7,
-      "rvol": 1.63,
+      "rsi": 59.0,
+      "rvol": 0.72,
+      "long_score": 40,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "price": 60.15,
+      "htf_bias": "BEAR",
+      "rsi": 53.1,
+      "rvol": 0.61,
+      "long_score": 10,
+      "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ZEC/USDT",
+      "price": 806.1,
+      "htf_bias": "BULL",
+      "rsi": 49.7,
+      "rvol": 0.04,
+      "long_score": 40,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
+      "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
       "source": "binance.us",
@@ -84,28 +128,6 @@
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
-      "htf_bias": "BULL",
-      "rsi": 49.6,
-      "rvol": 0.0,
-      "long_score": 40,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "MATIC/USDT",
-      "price": 0.4492,
-      "htf_bias": "BEAR",
-      "rsi": 52.9,
-      "rvol": 0.0,
-      "long_score": 20,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "SRM/USDT",
       "price": 0.1739,
       "htf_bias": "BEAR",
@@ -113,28 +135,6 @@
       "rvol": 3.14,
       "long_score": 20,
       "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "OMG/USDT",
-      "price": 0.429,
-      "htf_bias": "BEAR",
-      "rsi": 46.7,
-      "rvol": 0.0,
-      "long_score": 20,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "XRP/USDT",
-      "price": 0.8038,
-      "htf_bias": "BULL",
-      "rsi": 45.1,
-      "rvol": 0.19,
-      "long_score": 30,
-      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     }
