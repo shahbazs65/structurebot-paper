@@ -1,5 +1,5 @@
 {
-  "last_run_utc": "2026-12-26T04:45:57.522823+00:00",
+  "last_run_utc": "2026-12-26T05:00:56.134862+00:00",
   "min_score": 60,
   "trades_today": 3,
   "max_trades_per_day": 3,
@@ -7,52 +7,52 @@
   "coins": [
     {
       "symbol": "BTC/USDT",
-      "price": 48930.59,
+      "price": 49092.79,
       "htf_bias": "BULL",
-      "rsi": 30.2,
-      "rvol": 0.38,
-      "long_score": 20,
-      "short_score": 0,
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1557.42,
-      "htf_bias": "BULL",
-      "rsi": 31.8,
-      "rvol": 0.44,
-      "long_score": 20,
-      "short_score": 0,
-      "reason": "scanning"
-    },
-    {
-      "symbol": "SOL/USDT",
-      "price": 59.77,
-      "htf_bias": "BULL",
-      "rsi": 26.7,
-      "rvol": 0.47,
-      "long_score": 20,
-      "short_score": 0,
-      "reason": "scanning"
-    },
-    {
-      "symbol": "BNB/USDT",
-      "price": 459.0,
-      "htf_bias": "BULL",
-      "rsi": 18.7,
-      "rvol": 0.0,
+      "rsi": 37.0,
+      "rvol": 0.45,
       "long_score": 30,
       "short_score": 10,
       "reason": "scanning"
     },
     {
-      "symbol": "XRP/USDT",
-      "price": 0.8015,
+      "symbol": "ETH/USDT",
+      "price": 1561.31,
       "htf_bias": "BULL",
-      "rsi": 28.4,
-      "rvol": 1.59,
-      "long_score": 30,
+      "rsi": 36.5,
+      "rvol": 1.38,
+      "long_score": 40,
       "short_score": 20,
+      "reason": "scanning"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "price": 59.89,
+      "htf_bias": "BULL",
+      "rsi": 30.7,
+      "rvol": 0.73,
+      "long_score": 30,
+      "short_score": 0,
+      "reason": "scanning"
+    },
+    {
+      "symbol": "BNB/USDT",
+      "price": 461.1,
+      "htf_bias": "BULL",
+      "rsi": 34.2,
+      "rvol": 1.99,
+      "long_score": 40,
+      "short_score": 20,
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.8028,
+      "htf_bias": "BULL",
+      "rsi": 32.1,
+      "rvol": 0.9,
+      "long_score": 30,
+      "short_score": 10,
       "reason": "scanning"
     }
   ]
