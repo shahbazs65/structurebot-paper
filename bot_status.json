@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-26T12:15:45.174907+00:00",
-  "elapsed_sec": 7.0,
+  "last_run_utc": "2026-12-26T12:30:53.558903+00:00",
+  "elapsed_sec": 5.4,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -40,17 +40,6 @@
       "reason": "LONG (HTF Bull+EQL/SSL Sweep)"
     },
     {
-      "symbol": "SOL/USDT",
-      "price": 59.97,
-      "htf_bias": "BEAR",
-      "rsi": 47.6,
-      "rvol": 0.59,
-      "long_score": 10,
-      "short_score": 65,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "FLOKI8/USDT",
       "price": 5.2e-05,
       "htf_bias": "BULL",
@@ -58,6 +47,28 @@
       "rvol": 0.16,
       "long_score": 65,
       "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ZEC/USDT",
+      "price": 807.5,
+      "htf_bias": "BULL",
+      "rsi": 56.7,
+      "rvol": 4.95,
+      "long_score": 50,
+      "short_score": 20,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.8029,
+      "htf_bias": "BULL",
+      "rsi": 44.1,
+      "rvol": 0.95,
+      "long_score": 30,
+      "short_score": 45,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -73,13 +84,13 @@
       "reason": "scanning"
     },
     {
-      "symbol": "BTC/USDT",
-      "price": 49220.12,
+      "symbol": "ETH/USDT",
+      "price": 1573.77,
       "htf_bias": "BULL",
-      "rsi": 51.8,
-      "rvol": 1.14,
+      "rsi": 57.6,
+      "rvol": 0.37,
       "long_score": 40,
-      "short_score": 30,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -121,17 +132,6 @@
       "price": 0.4492,
       "htf_bias": "BEAR",
       "rsi": 52.9,
-      "rvol": 0.0,
-      "long_score": 20,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "OMG/USDT",
-      "price": 0.429,
-      "htf_bias": "BEAR",
-      "rsi": 46.7,
       "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
