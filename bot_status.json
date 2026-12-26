@@ -1,7 +1,7 @@
 {
   "version": "3.2",
-  "last_run_utc": "2026-12-26T08:17:06.488592+00:00",
-  "elapsed_sec": 8.2,
+  "last_run_utc": "2026-12-26T08:25:15.667830+00:00",
+  "elapsed_sec": 8.6,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -11,20 +11,20 @@
   "last_signal_taken": null,
   "portfolio": {
     "starting_equity": 1000.0,
-    "current_equity": 1000.0,
-    "realized_pnl_usd": 0.0,
+    "current_equity": 946.17,
+    "realized_pnl_usd": -53.83,
     "unrealized_pnl_usd": 0,
-    "net_pnl_usd": 0.0,
-    "total_fees_usd": 0.0,
+    "net_pnl_usd": -53.83,
+    "total_fees_usd": 11.09,
     "total_trades": 6,
     "open_trades": 0,
-    "closed_trades": 0,
-    "wins": 0,
-    "losses": 0,
-    "win_rate_pct": 0.0,
-    "profit_factor": 0.0,
-    "daily_pnl_pct": 0.0,
-    "weekly_pnl_pct": 0.0
+    "closed_trades": 6,
+    "wins": 1,
+    "losses": 5,
+    "win_rate_pct": 16.7,
+    "profit_factor": 0.11,
+    "daily_pnl_pct": -2.84,
+    "weekly_pnl_pct": -5.38
   },
   "open_positions": [],
   "top_10_coins": [
@@ -95,17 +95,6 @@
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
-      "htf_bias": "BULL",
-      "rsi": 49.6,
-      "rvol": 0.0,
-      "long_score": 40,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "UST/USDT",
       "price": 0.005801,
       "htf_bias": "BULL",
@@ -117,13 +106,13 @@
       "reason": "scanning"
     },
     {
-      "symbol": "MATIC/USDT",
-      "price": 0.4492,
-      "htf_bias": "BEAR",
-      "rsi": 52.9,
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
       "rvol": 0.0,
-      "long_score": 20,
-      "short_score": 40,
+      "long_score": 40,
+      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -133,6 +122,17 @@
       "htf_bias": "BEAR",
       "rsi": 57.1,
       "rvol": 3.14,
+      "long_score": 20,
+      "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "MATIC/USDT",
+      "price": 0.4492,
+      "htf_bias": "BEAR",
+      "rsi": 52.9,
+      "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
       "source": "binance.us",
