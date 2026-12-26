@@ -1,5 +1,5 @@
 """
-StructureBot v3.1 — Smart Auto-Discovery + Automatic SL/TP1/TP2 PnL Tracker
+StructureBot v3.3 — High-Quality Filtered Strategy (RVOL + HTF Lock + Cooldown + Circuit Breakers)
 Upgrades from v3.0:
   1. Automatic Trade Lifecycle & PnL Engine:
        - Reads every existing trade in paper_trades_log.csv (100% backward compatible!)
@@ -71,11 +71,18 @@ ATR_LEN = 14
 ZONE_BUF_MULT = 0.40
 EQ_TOL_MULT = 0.30
 SL_BUF_MULT = 0.30
-TP1_RR = 1.8                 # 50% partial close
-TP2_RR = 3.0                 # Remaining 50% runner
-MIN_SCORE = 60
+TP1_RR = 1.5                 # 50% partial close (locks profit faster + moves SL to BE)
+TP2_RR = 2.8                 # Remaining 50% runner
+MIN_SCORE = 70               # Raised from 60 -> 70 (higher confluence only)
 
 MAX_TRADES_PER_DAY = 3
+MIN_RVOL = 1.05              # Mandatory above-average volume (blocks dead holiday chop!)
+MIN_SL_PCT = 0.0085          # Min 0.85% SL (cuts fee drag in half & avoids 15m wick stops)
+SL_ATR_MULT = 2.0            # Wider ATR stop-loss (was 1.4x -> too tight)
+COOLDOWN_HOURS_AFTER_SL = 4  # Same-coin cooldown after SL (blocks whipsaw flips)
+DAILY_LOSS_LIMIT_PCT = 3.0   # Hard daily circuit breaker (-3% stops new entries today)
+WEEKLY_LOSS_LIMIT_PCT = 7.0  # Hard weekly circuit breaker (-7% stops new entries this week)
+REQUIRE_HTF_ALIGNMENT = True # LONG only when HTF=BULL, SHORT only when HTF=BEAR
 TAKER_FEE_RATE = 0.0005      # 0.05% per leg (entry + exit)
 SLIPPAGE_RATE = 0.0002       # 0.02%
 POLL_SECONDS = 60
@@ -470,7 +477,13 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
     }
 
     if long_score >= MIN_SCORE and long_score >= short_score and long_reasons:
-        sl_dist = max(atr * 1.4, price * 0.004)
+        if rvol < MIN_RVOL:
+            status["reason"] = f"skip: low RVOL ({rvol:.2f} < {MIN_RVOL})"
+            return None, status
+        if REQUIRE_HTF_ALIGNMENT and htf_bias != 1:
+            status["reason"] = "skip: HTF not BULL"
+            return None, status
+        sl_dist = max(atr * SL_ATR_MULT, price * MIN_SL_PCT)
         sl_price = min(float(cur["low"]) - atr * SL_BUF_MULT, price - sl_dist)
         status["reason"] = f"LONG ({'+'.join(long_reasons)})"
         return {
@@ -485,7 +498,13 @@ def analyze_symbol(symbol: str, ltf_df: pd.DataFrame, htf_df: pd.DataFrame):
         }, status
 
     if short_score >= MIN_SCORE and short_score > long_score and short_reasons:
-        sl_dist = max(atr * 1.4, price * 0.004)
+        if rvol < MIN_RVOL:
+            status["reason"] = f"skip: low RVOL ({rvol:.2f} < {MIN_RVOL})"
+            return None, status
+        if REQUIRE_HTF_ALIGNMENT and htf_bias != -1:
+            status["reason"] = "skip: HTF not BEAR"
+            return None, status
+        sl_dist = max(atr * SL_ATR_MULT, price * MIN_SL_PCT)
         sl_price = max(float(cur["high"]) + atr * SL_BUF_MULT, price + sl_dist)
         status["reason"] = f"SHORT ({'+'.join(short_reasons)})"
         return {
@@ -810,7 +829,7 @@ def main():
         today_trades = sum(1 for r in rows if (r.get("TimeUTC") or "").startswith(today_str))
 
         symbols, uni_source = discover_top_symbols(MAX_COINS)
-        print(f"[STRUCTUREBOT v3.2] Universe: {len(symbols)} coins ({uni_source}) | Open/Total: {len(rows)} | Today: {today_trades}/{MAX_TRADES_PER_DAY}")
+        print(f"[STRUCTUREBOT v3.3] Universe: {len(symbols)} coins ({uni_source}) | Open/Total: {len(rows)} | Today: {today_trades}/{MAX_TRADES_PER_DAY}")
 
         scan_results = []
         signals_found = []
@@ -839,12 +858,26 @@ def main():
         portfolio_pre = compute_portfolio_summary(rows, open_positions, now)
         equity = max(100.0, portfolio_pre["current_equity"])
 
-        # 3. Open at most 1 new highest-confluence trade if daily limit allows
+        # 3. Enforce Daily/Weekly Circuit Breakers + Same-Coin SL Cooldown
+        daily_blocked = portfolio_pre["daily_pnl_pct"] <= -DAILY_LOSS_LIMIT_PCT
+        weekly_blocked = portfolio_pre["weekly_pnl_pct"] <= -WEEKLY_LOSS_LIMIT_PCT
+        cooldown_cutoff = now - timedelta(hours=COOLDOWN_HOURS_AFTER_SL)
+        sl_cooldown_syms = set()
+        for r in rows:
+            if (r.get("Result") or "").strip().upper() == "SL_HIT":
+                edt = _parse_iso(r.get("ExitTimeUTC") or r.get("TimeUTC"))
+                if edt and edt >= cooldown_cutoff:
+                    sl_cooldown_syms.add(r["Symbol"])
+
         taken = None
-        if signals_found and today_trades < MAX_TRADES_PER_DAY:
-            # Avoid duplicating an already-open trade on the exact same coin
+        if daily_blocked:
+            print(f"[CIRCUIT BREAKER] Daily loss limit hit ({portfolio_pre['daily_pnl_pct']}% <= -{DAILY_LOSS_LIMIT_PCT}%). Skipping new entries today.")
+        elif weekly_blocked:
+            print(f"[CIRCUIT BREAKER] Weekly loss limit hit ({portfolio_pre['weekly_pnl_pct']}% <= -{WEEKLY_LOSS_LIMIT_PCT}%). Skipping new entries this week.")
+        elif signals_found and today_trades < MAX_TRADES_PER_DAY:
             open_syms = {p["symbol"] for p in open_positions}
-            candidates = [s for s in signals_found if s["symbol"] not in open_syms]
+            blocked_syms = open_syms | sl_cooldown_syms
+            candidates = [s for s in signals_found if s["symbol"] not in blocked_syms]
             if candidates:
                 best = sorted(candidates, key=lambda x: x["score"], reverse=True)[0]
                 entry = best["entry"] * (1 + SLIPPAGE_RATE if best["side"] == "LONG" else 1 - SLIPPAGE_RATE)
@@ -902,7 +935,7 @@ def main():
         elapsed = round(time.time() - t0, 1)
 
         STATUS_FILE.write_text(json.dumps({
-            "version": "3.2",
+            "version": "3.3",
             "last_run_utc": now.isoformat(),
             "elapsed_sec": elapsed,
             "universe_source": uni_source,
@@ -919,7 +952,7 @@ def main():
 
         if args.once:
             print(
-                f"[DONE v3.2] {valid_count}/{len(symbols)} coins in {elapsed}s | "
+                f"[DONE v3.3] {valid_count}/{len(symbols)} coins in {elapsed}s | "
                 f"Equity: ${portfolio['current_equity']} | Net PnL: ${portfolio['net_pnl_usd']:+.2f} | "
                 f"Open: {portfolio['open_trades']} | W/L: {portfolio['wins']}/{portfolio['losses']}"
             )
