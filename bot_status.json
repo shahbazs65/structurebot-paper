@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-27T17:01:08.418731+00:00",
-  "elapsed_sec": 4.4,
+  "last_run_utc": "2026-12-27T17:08:04.176817+00:00",
+  "elapsed_sec": 5.0,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -62,17 +62,6 @@
       "reason": "scanning"
     },
     {
-      "symbol": "SOL/USDT",
-      "price": 60.65,
-      "htf_bias": "BULL",
-      "rsi": 55.7,
-      "rvol": 0.88,
-      "long_score": 40,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "BNB/USDT",
       "price": 470.3,
       "htf_bias": "BULL",
@@ -84,11 +73,11 @@
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
+      "symbol": "SOL/USDT",
+      "price": 60.65,
       "htf_bias": "BULL",
-      "rsi": 49.6,
-      "rvol": 0.0,
+      "rsi": 55.7,
+      "rvol": 0.88,
       "long_score": 40,
       "short_score": 20,
       "source": "binance.us",
@@ -99,6 +88,17 @@
       "price": 0.005801,
       "htf_bias": "BULL",
       "rsi": 42.5,
+      "rvol": 0.0,
+      "long_score": 40,
+      "short_score": 20,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
