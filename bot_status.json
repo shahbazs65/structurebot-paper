@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-27T09:30:49.741556+00:00",
-  "elapsed_sec": 7.3,
+  "last_run_utc": "2026-12-27T09:45:49.309629+00:00",
+  "elapsed_sec": 5.2,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -55,31 +55,20 @@
       "price": 470.7,
       "htf_bias": "BULL",
       "rsi": 63.2,
-      "rvol": 0.49,
+      "rvol": 0.0,
       "long_score": 40,
-      "short_score": 0,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "BTC/USDT",
-      "price": 49837.09,
-      "htf_bias": "BULL",
-      "rsi": 74.4,
-      "rvol": 1.03,
-      "long_score": 20,
-      "short_score": 40,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     },
     {
       "symbol": "ETH/USDT",
-      "price": 1599.54,
+      "price": 1596.58,
       "htf_bias": "BULL",
-      "rsi": 76.3,
-      "rvol": 1.34,
+      "rsi": 67.5,
+      "rvol": 1.49,
       "long_score": 40,
-      "short_score": 10,
+      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -91,17 +80,6 @@
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ZEC/USDT",
-      "price": 811.5,
-      "htf_bias": "BULL",
-      "rsi": 53.7,
-      "rvol": 1.13,
-      "long_score": 40,
-      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -135,6 +113,28 @@
       "rvol": 3.14,
       "long_score": 20,
       "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "OMG/USDT",
+      "price": 0.429,
+      "htf_bias": "BEAR",
+      "rsi": 46.7,
+      "rvol": 0.0,
+      "long_score": 20,
+      "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.8069,
+      "htf_bias": "BULL",
+      "rsi": 55.8,
+      "rvol": 0.5,
+      "long_score": 30,
+      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     }
