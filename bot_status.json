@@ -1,23 +1,23 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-27T23:45:49.358306+00:00",
+  "last_run_utc": "2026-12-28T00:01:04.881418+00:00",
   "elapsed_sec": 7.5,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
   "min_score": 70,
-  "trades_today": 3,
+  "trades_today": 1,
   "max_trades_per_day": 3,
-  "last_signal_taken": null,
+  "last_signal_taken": "LONG POLY/USDT (HTF Bull + EQL/SSL Sweep, score 80)",
   "portfolio": {
     "starting_equity": 1000.0,
-    "current_equity": 914.25,
+    "current_equity": 913.72,
     "realized_pnl_usd": -85.75,
-    "unrealized_pnl_usd": 0,
-    "net_pnl_usd": -85.75,
-    "total_fees_usd": 14.32,
-    "total_trades": 9,
-    "open_trades": 0,
+    "unrealized_pnl_usd": -0.53,
+    "net_pnl_usd": -86.28,
+    "total_fees_usd": 15.37,
+    "total_trades": 10,
+    "open_trades": 1,
     "closed_trades": 9,
     "wins": 1,
     "losses": 8,
@@ -26,7 +26,21 @@
     "daily_pnl_pct": 0.0,
     "weekly_pnl_pct": -5.38
   },
-  "open_positions": [],
+  "open_positions": [
+    {
+      "symbol": "POLY/USDT",
+      "side": "LONG",
+      "status": "SIGNAL_OPENED",
+      "entry": 0.265153,
+      "live_price": 0.265153,
+      "sl": 0.262847,
+      "tp1": 0.268613,
+      "tp2": 0.271611,
+      "realized_partial_usd": 0.0,
+      "unrealized_pnl_usd": -0.53,
+      "total_est_pnl_usd": -0.53
+    }
+  ],
   "top_10_coins": [
     {
       "symbol": "POLY/USDT",
@@ -51,22 +65,11 @@
       "reason": "scanning"
     },
     {
-      "symbol": "ZEC/USDT",
-      "price": 793.0,
-      "htf_bias": "BULL",
-      "rsi": 33.6,
-      "rvol": 4.37,
-      "long_score": 30,
-      "short_score": 55,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "SOL/USDT",
-      "price": 59.64,
+      "price": 59.79,
       "htf_bias": "BULL",
-      "rsi": 33.9,
-      "rvol": 1.24,
+      "rsi": 38.0,
+      "rvol": 3.1,
       "long_score": 40,
       "short_score": 20,
       "source": "binance.us",
@@ -132,9 +135,20 @@
       "price": 462.0,
       "htf_bias": "BULL",
       "rsi": 26.2,
-      "rvol": 3.03,
+      "rvol": 0.0,
       "long_score": 30,
-      "short_score": 20,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ETH/USDT",
+      "price": 1578.83,
+      "htf_bias": "BULL",
+      "rsi": 39.4,
+      "rvol": 0.46,
+      "long_score": 30,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     }
