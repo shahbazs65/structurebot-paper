@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-29T11:15:45.473020+00:00",
-  "elapsed_sec": 7.7,
+  "last_run_utc": "2026-12-29T11:30:51.915419+00:00",
+  "elapsed_sec": 7.5,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -29,6 +29,17 @@
   "open_positions": [],
   "top_10_coins": [
     {
+      "symbol": "SOL/USDT",
+      "price": 59.57,
+      "htf_bias": "BULL",
+      "rsi": 40.5,
+      "rvol": 1.34,
+      "long_score": 80,
+      "short_score": 20,
+      "source": "binance.us",
+      "reason": "LONG (HTF Bull+SSL Sweep)"
+    },
+    {
       "symbol": "POLY/USDT",
       "price": 0.2651,
       "htf_bias": "BULL",
@@ -51,12 +62,23 @@
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
+      "symbol": "BTC/USDT",
+      "price": 48356.39,
       "htf_bias": "BULL",
-      "rsi": 49.6,
-      "rvol": 0.0,
-      "long_score": 40,
+      "rsi": 35.7,
+      "rvol": 0.72,
+      "long_score": 60,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ZEC/USDT",
+      "price": 816.9,
+      "htf_bias": "BULL",
+      "rsi": 48.4,
+      "rvol": 1.15,
+      "long_score": 50,
       "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
@@ -66,6 +88,17 @@
       "price": 0.005801,
       "htf_bias": "BULL",
       "rsi": 42.5,
+      "rvol": 0.0,
+      "long_score": 40,
+      "short_score": 20,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
@@ -102,39 +135,6 @@
       "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "SOL/USDT",
-      "price": 59.44,
-      "htf_bias": "BULL",
-      "rsi": 34.2,
-      "rvol": 1.35,
-      "long_score": 30,
-      "short_score": 30,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ZEC/USDT",
-      "price": 813.1,
-      "htf_bias": "BULL",
-      "rsi": 41.2,
-      "rvol": 0.09,
-      "long_score": 30,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "BOND/USDT",
-      "price": 3.44,
-      "htf_bias": "BEAR",
-      "rsi": 2.6,
-      "rvol": 0.0,
-      "long_score": 10,
-      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     }
