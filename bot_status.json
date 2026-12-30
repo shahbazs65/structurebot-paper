@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-30T02:15:46.250604+00:00",
-  "elapsed_sec": 5.5,
+  "last_run_utc": "2026-12-30T02:30:53.551618+00:00",
+  "elapsed_sec": 5.4,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -29,6 +29,17 @@
   "open_positions": [],
   "top_10_coins": [
     {
+      "symbol": "BTC/USDT",
+      "price": 48431.09,
+      "htf_bias": "BEAR",
+      "rsi": 63.9,
+      "rvol": 3.39,
+      "long_score": 80,
+      "short_score": 30,
+      "source": "binance.us",
+      "reason": "skip: HTF not BULL"
+    },
+    {
       "symbol": "POLY/USDT",
       "price": 0.2651,
       "htf_bias": "BULL",
@@ -41,14 +52,14 @@
     },
     {
       "symbol": "BNB/USDT",
-      "price": 456.6,
+      "price": 457.0,
       "htf_bias": "BEAR",
-      "rsi": 43.2,
-      "rvol": 0.78,
-      "long_score": 10,
-      "short_score": 65,
+      "rsi": 47.5,
+      "rvol": 3.35,
+      "long_score": 30,
+      "short_score": 75,
       "source": "binance.us",
-      "reason": "scanning"
+      "reason": "SHORT (HTF Bear+EMA Pullback)"
     },
     {
       "symbol": "FLOKI8/USDT",
@@ -62,35 +73,24 @@
       "reason": "scanning"
     },
     {
-      "symbol": "ZEC/USDT",
-      "price": 870.2,
-      "htf_bias": "BULL",
-      "rsi": 56.5,
-      "rvol": 0.18,
-      "long_score": 30,
-      "short_score": 50,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1541.56,
-      "htf_bias": "BEAR",
-      "rsi": 53.0,
-      "rvol": 1.41,
-      "long_score": 20,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "SOL/USDT",
-      "price": 59.33,
+      "price": 59.6,
       "htf_bias": "BEAR",
-      "rsi": 48.4,
-      "rvol": 0.13,
-      "long_score": 10,
-      "short_score": 40,
+      "rsi": 55.5,
+      "rvol": 0.86,
+      "long_score": 45,
+      "short_score": 30,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ZEC/USDT",
+      "price": 876.9,
+      "htf_bias": "BULL",
+      "rsi": 62.2,
+      "rvol": 0.25,
+      "long_score": 40,
+      "short_score": 0,
       "source": "binance.us",
       "reason": "scanning"
     },
