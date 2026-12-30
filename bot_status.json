@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-30T08:15:44.972770+00:00",
-  "elapsed_sec": 5.3,
+  "last_run_utc": "2026-12-30T08:30:53.712094+00:00",
+  "elapsed_sec": 7.4,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -47,39 +47,6 @@
       "rvol": 0.16,
       "long_score": 65,
       "short_score": 10,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "BTC/USDT",
-      "price": 48592.21,
-      "htf_bias": "BEAR",
-      "rsi": 56.8,
-      "rvol": 0.55,
-      "long_score": 10,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "XRP/USDT",
-      "price": 0.7555,
-      "htf_bias": "BEAR",
-      "rsi": 54.2,
-      "rvol": 0.87,
-      "long_score": 10,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "SOL/USDT",
-      "price": 60.07,
-      "htf_bias": "BEAR",
-      "rsi": 57.6,
-      "rvol": 1.01,
-      "long_score": 20,
-      "short_score": 40,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -135,6 +102,39 @@
       "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "BNB/USDT",
+      "price": 459.7,
+      "htf_bias": "BEAR",
+      "rsi": 61.7,
+      "rvol": 0.0,
+      "long_score": 20,
+      "short_score": 30,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "price": 60.26,
+      "htf_bias": "BEAR",
+      "rsi": 61.4,
+      "rvol": 2.28,
+      "long_score": 30,
+      "short_score": 30,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "price": 0.7571,
+      "htf_bias": "BEAR",
+      "rsi": 57.4,
+      "rvol": 0.24,
+      "long_score": 20,
+      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     }
