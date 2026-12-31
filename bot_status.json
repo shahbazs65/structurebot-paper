@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-31T21:00:58.572958+00:00",
-  "elapsed_sec": 7.9,
+  "last_run_utc": "2026-12-31T21:15:40.729801+00:00",
+  "elapsed_sec": 7.4,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -51,35 +51,13 @@
       "reason": "scanning"
     },
     {
-      "symbol": "SOL/USDT",
-      "price": 59.52,
-      "htf_bias": "BULL",
-      "rsi": 41.8,
-      "rvol": 1.17,
-      "long_score": 50,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ZEC/USDT",
-      "price": 1032.0,
-      "htf_bias": "BULL",
-      "rsi": 51.8,
-      "rvol": 1.16,
-      "long_score": 50,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1587.39,
-      "htf_bias": "BULL",
-      "rsi": 37.5,
-      "rvol": 1.32,
-      "long_score": 40,
-      "short_score": 20,
+      "symbol": "XRP/USDT",
+      "price": 0.7404,
+      "htf_bias": "BEAR",
+      "rsi": 45.3,
+      "rvol": 1.65,
+      "long_score": 20,
+      "short_score": 40,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -106,6 +84,17 @@
       "reason": "scanning"
     },
     {
+      "symbol": "ZEC/USDT",
+      "price": 1034.0,
+      "htf_bias": "BULL",
+      "rsi": 53.4,
+      "rvol": 0.17,
+      "long_score": 40,
+      "short_score": 10,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
       "symbol": "SRM/USDT",
       "price": 0.1739,
       "htf_bias": "BEAR",
@@ -128,12 +117,23 @@
       "reason": "scanning"
     },
     {
-      "symbol": "PUMP/USDT",
-      "price": 0.003628,
+      "symbol": "OMG/USDT",
+      "price": 0.429,
+      "htf_bias": "BEAR",
+      "rsi": 46.7,
+      "rvol": 0.0,
+      "long_score": 20,
+      "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "price": 59.57,
       "htf_bias": "BULL",
-      "rsi": 48.8,
-      "rvol": 0.33,
-      "long_score": 40,
+      "rsi": 43.3,
+      "rvol": 0.55,
+      "long_score": 30,
       "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
