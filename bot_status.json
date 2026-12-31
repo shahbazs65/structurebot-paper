@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-31T18:15:44.678500+00:00",
-  "elapsed_sec": 5.9,
+  "last_run_utc": "2026-12-31T18:30:46.663136+00:00",
+  "elapsed_sec": 7.5,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -52,12 +52,12 @@
     },
     {
       "symbol": "PUMP/USDT",
-      "price": 0.003657,
+      "price": 0.003618,
       "htf_bias": "BULL",
-      "rsi": 52.5,
-      "rvol": 1.65,
-      "long_score": 50,
-      "short_score": 20,
+      "rsi": 46.8,
+      "rvol": 0.83,
+      "long_score": 30,
+      "short_score": 45,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -69,17 +69,6 @@
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ZEC/USDT",
-      "price": 1018.9,
-      "htf_bias": "BULL",
-      "rsi": 41.5,
-      "rvol": 0.51,
-      "long_score": 40,
-      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -128,13 +117,24 @@
       "reason": "scanning"
     },
     {
-      "symbol": "BNB/USDT",
-      "price": 461.6,
+      "symbol": "XRP/USDT",
+      "price": 0.7399,
+      "htf_bias": "BEAR",
+      "rsi": 36.3,
+      "rvol": 0.24,
+      "long_score": 10,
+      "short_score": 30,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ZEC/USDT",
+      "price": 1022.3,
       "htf_bias": "BULL",
-      "rsi": 28.0,
-      "rvol": 0.07,
+      "rsi": 44.1,
+      "rvol": 0.1,
       "long_score": 30,
-      "short_score": 0,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     }
