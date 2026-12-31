@@ -1,6 +1,6 @@
 {
   "version": "3.3",
-  "last_run_utc": "2026-12-31T01:45:38.402428+00:00",
+  "last_run_utc": "2026-12-31T02:01:00.878877+00:00",
   "elapsed_sec": 7.9,
   "universe_source": "binance.us",
   "universe_size": 25,
@@ -51,24 +51,24 @@
       "reason": "scanning"
     },
     {
-      "symbol": "ZEC/USDT",
-      "price": 990.1,
+      "symbol": "SOL/USDT",
+      "price": 61.01,
       "htf_bias": "BULL",
-      "rsi": 59.3,
-      "rvol": 1.62,
-      "long_score": 40,
-      "short_score": 30,
+      "rsi": 60.9,
+      "rvol": 1.29,
+      "long_score": 50,
+      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
+      "symbol": "BNB/USDT",
+      "price": 470.3,
       "htf_bias": "BULL",
-      "rsi": 49.6,
-      "rvol": 0.0,
+      "rsi": 65.3,
+      "rvol": 0.04,
       "long_score": 40,
-      "short_score": 20,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -77,6 +77,17 @@
       "price": 0.005801,
       "htf_bias": "BULL",
       "rsi": 42.5,
+      "rvol": 0.0,
+      "long_score": 40,
+      "short_score": 20,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
@@ -117,24 +128,13 @@
       "reason": "scanning"
     },
     {
-      "symbol": "NEAR/USDT",
-      "price": 2.636,
+      "symbol": "BTC/USDT",
+      "price": 50858.75,
       "htf_bias": "BULL",
-      "rsi": 69.4,
-      "rvol": 1.38,
-      "long_score": 40,
-      "short_score": 20,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "SOL/USDT",
-      "price": 61.01,
-      "htf_bias": "BULL",
-      "rsi": 60.9,
-      "rvol": 0.93,
+      "rsi": 67.0,
+      "rvol": 0.64,
       "long_score": 30,
-      "short_score": 10,
+      "short_score": 0,
       "source": "binance.us",
       "reason": "scanning"
     }
