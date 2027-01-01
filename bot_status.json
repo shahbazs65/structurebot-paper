@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2027-01-01T08:30:47.055690+00:00",
-  "elapsed_sec": 6.8,
+  "last_run_utc": "2027-01-01T08:45:49.265376+00:00",
+  "elapsed_sec": 7.2,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -40,34 +40,12 @@
       "reason": "LONG (HTF Bull+EQL/SSL Sweep)"
     },
     {
-      "symbol": "XRP/USDT",
-      "price": 0.7436,
-      "htf_bias": "BEAR",
-      "rsi": 58.8,
-      "rvol": 0.6,
-      "long_score": 20,
-      "short_score": 70,
-      "source": "binance.us",
-      "reason": "skip: low RVOL (0.60 < 1.05)"
-    },
-    {
       "symbol": "FLOKI8/USDT",
       "price": 5.2e-05,
       "htf_bias": "BULL",
       "rsi": 55.0,
       "rvol": 0.16,
       "long_score": 65,
-      "short_score": 10,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1602.95,
-      "htf_bias": "BULL",
-      "rsi": 61.6,
-      "rvol": 2.04,
-      "long_score": 50,
       "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
@@ -84,13 +62,24 @@
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
+      "symbol": "ETH/USDT",
+      "price": 1602.98,
       "htf_bias": "BULL",
-      "rsi": 49.6,
-      "rvol": 0.0,
+      "rsi": 61.7,
+      "rvol": 0.56,
       "long_score": 40,
-      "short_score": 20,
+      "short_score": 0,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "ZEC/USDT",
+      "price": 1024.3,
+      "htf_bias": "BULL",
+      "rsi": 66.4,
+      "rvol": 0.22,
+      "long_score": 30,
+      "short_score": 40,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -99,6 +88,17 @@
       "price": 0.005801,
       "htf_bias": "BULL",
       "rsi": 42.5,
+      "rvol": 0.0,
+      "long_score": 40,
+      "short_score": 20,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
+      "htf_bias": "BULL",
+      "rsi": 49.6,
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
