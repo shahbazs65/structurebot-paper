@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2027-01-01T01:15:39.486746+00:00",
-  "elapsed_sec": 7.5,
+  "last_run_utc": "2027-01-01T01:29:53.421679+00:00",
+  "elapsed_sec": 7.4,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -95,10 +95,10 @@
       "reason": "scanning"
     },
     {
-      "symbol": "UST/USDT",
-      "price": 0.005801,
+      "symbol": "JASMY/USDT",
+      "price": 0.004962,
       "htf_bias": "BULL",
-      "rsi": 42.5,
+      "rsi": 49.6,
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
@@ -106,10 +106,10 @@
       "reason": "scanning"
     },
     {
-      "symbol": "JASMY/USDT",
-      "price": 0.004962,
+      "symbol": "UST/USDT",
+      "price": 0.005801,
       "htf_bias": "BULL",
-      "rsi": 49.6,
+      "rsi": 42.5,
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
