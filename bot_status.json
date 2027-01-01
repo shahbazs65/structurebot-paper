@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2027-01-01T21:15:56.428939+00:00",
-  "elapsed_sec": 4.8,
+  "last_run_utc": "2027-01-01T21:30:44.744638+00:00",
+  "elapsed_sec": 7.5,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -24,7 +24,7 @@
     "win_rate_pct": 4.2,
     "profit_factor": 0.03,
     "daily_pnl_pct": 0.0,
-    "weekly_pnl_pct": -4.1
+    "weekly_pnl_pct": -2.84
   },
   "open_positions": [],
   "top_10_coins": [
@@ -51,22 +51,33 @@
       "reason": "scanning"
     },
     {
-      "symbol": "SOL/USDT",
-      "price": 59.88,
+      "symbol": "ZEC/USDT",
+      "price": 1006.6,
       "htf_bias": "BULL",
-      "rsi": 31.2,
-      "rvol": 7.32,
+      "rsi": 30.7,
+      "rvol": 3.27,
       "long_score": 30,
       "short_score": 45,
       "source": "binance.us",
       "reason": "scanning"
     },
     {
-      "symbol": "BTC/USDT",
-      "price": 48433.99,
+      "symbol": "BNB/USDT",
+      "price": 453.7,
       "htf_bias": "BEAR",
-      "rsi": 24.5,
-      "rvol": 5.28,
+      "rsi": 17.5,
+      "rvol": 6.31,
+      "long_score": 10,
+      "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "BTC/USDT",
+      "price": 47922.57,
+      "htf_bias": "BEAR",
+      "rsi": 17.3,
+      "rvol": 6.97,
       "long_score": 10,
       "short_score": 40,
       "source": "binance.us",
@@ -124,17 +135,6 @@
       "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "ETH/USDT",
-      "price": 1588.32,
-      "htf_bias": "BULL",
-      "rsi": 26.0,
-      "rvol": 4.21,
-      "long_score": 30,
-      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     }
