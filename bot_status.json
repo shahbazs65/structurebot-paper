@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2027-01-02T08:45:46.802587+00:00",
-  "elapsed_sec": 4.8,
+  "last_run_utc": "2027-01-02T09:00:47.632788+00:00",
+  "elapsed_sec": 7.3,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -51,35 +51,13 @@
       "reason": "scanning"
     },
     {
-      "symbol": "SOL/USDT",
-      "price": 57.4,
-      "htf_bias": "BEAR",
-      "rsi": 39.7,
-      "rvol": 0.42,
-      "long_score": 0,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "BTC/USDT",
-      "price": 46855.32,
-      "htf_bias": "BEAR",
-      "rsi": 39.8,
-      "rvol": 0.27,
-      "long_score": 0,
-      "short_score": 40,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
-      "symbol": "PUMP/USDT",
-      "price": 0.003532,
-      "htf_bias": "BEAR",
-      "rsi": 50.2,
-      "rvol": 0.95,
-      "long_score": 10,
-      "short_score": 40,
+      "symbol": "BNB/USDT",
+      "price": 445.6,
+      "htf_bias": "BULL",
+      "rsi": 40.5,
+      "rvol": 0.04,
+      "long_score": 40,
+      "short_score": 20,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -91,6 +69,17 @@
       "rvol": 0.0,
       "long_score": 40,
       "short_score": 20,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "PUMP/USDT",
+      "price": 0.003542,
+      "htf_bias": "BEAR",
+      "rsi": 52.5,
+      "rvol": 1.32,
+      "long_score": 20,
+      "short_score": 40,
       "source": "binance.us",
       "reason": "scanning"
     },
@@ -135,6 +124,17 @@
       "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "BTC/USDT",
+      "price": 46946.58,
+      "htf_bias": "BEAR",
+      "rsi": 44.7,
+      "rvol": 0.2,
+      "long_score": 20,
+      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     }
