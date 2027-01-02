@@ -1,7 +1,7 @@
 {
   "version": "3.3",
-  "last_run_utc": "2027-01-02T02:15:43.039320+00:00",
-  "elapsed_sec": 7.6,
+  "last_run_utc": "2027-01-02T02:30:41.848306+00:00",
+  "elapsed_sec": 7.9,
   "universe_source": "binance.us",
   "universe_size": 25,
   "coins_scanned_ok": 20,
@@ -24,7 +24,7 @@
     "win_rate_pct": 3.7,
     "profit_factor": 0.03,
     "daily_pnl_pct": 0.0,
-    "weekly_pnl_pct": -2.84
+    "weekly_pnl_pct": -3.5
   },
   "open_positions": [],
   "top_10_coins": [
@@ -52,11 +52,11 @@
     },
     {
       "symbol": "BNB/USDT",
-      "price": 449.1,
+      "price": 448.1,
       "htf_bias": "BEAR",
-      "rsi": 43.8,
-      "rvol": 0.0,
-      "long_score": 20,
+      "rsi": 41.6,
+      "rvol": 0.05,
+      "long_score": 10,
       "short_score": 40,
       "source": "binance.us",
       "reason": "scanning"
@@ -84,22 +84,22 @@
       "reason": "scanning"
     },
     {
-      "symbol": "MATIC/USDT",
-      "price": 0.4492,
+      "symbol": "SRM/USDT",
+      "price": 0.1739,
       "htf_bias": "BEAR",
-      "rsi": 52.9,
-      "rvol": 0.0,
+      "rsi": 57.1,
+      "rvol": 3.14,
       "long_score": 20,
       "short_score": 40,
       "source": "binance.us",
       "reason": "scanning"
     },
     {
-      "symbol": "SRM/USDT",
-      "price": 0.1739,
+      "symbol": "MATIC/USDT",
+      "price": 0.4492,
       "htf_bias": "BEAR",
-      "rsi": 57.1,
-      "rvol": 3.14,
+      "rsi": 52.9,
+      "rvol": 0.0,
       "long_score": 20,
       "short_score": 40,
       "source": "binance.us",
@@ -117,24 +117,24 @@
       "reason": "scanning"
     },
     {
-      "symbol": "ETH/USDT",
-      "price": 1548.68,
-      "htf_bias": "BULL",
-      "rsi": 37.0,
-      "rvol": 0.43,
-      "long_score": 30,
-      "short_score": 10,
+      "symbol": "BTC/USDT",
+      "price": 47259.44,
+      "htf_bias": "BEAR",
+      "rsi": 39.7,
+      "rvol": 0.17,
+      "long_score": 10,
+      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     },
     {
-      "symbol": "XRP/USDT",
-      "price": 0.7233,
-      "htf_bias": "BULL",
-      "rsi": 34.4,
-      "rvol": 0.27,
-      "long_score": 30,
-      "short_score": 10,
+      "symbol": "BOND/USDT",
+      "price": 3.44,
+      "htf_bias": "BEAR",
+      "rsi": 2.6,
+      "rvol": 0.0,
+      "long_score": 10,
+      "short_score": 30,
       "source": "binance.us",
       "reason": "scanning"
     }
