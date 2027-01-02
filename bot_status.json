@@ -1,6 +1,6 @@
 {
   "version": "3.3",
-  "last_run_utc": "2027-01-02T02:45:33.364321+00:00",
+  "last_run_utc": "2027-01-02T02:56:50.926042+00:00",
   "elapsed_sec": 7.7,
   "universe_source": "binance.us",
   "universe_size": 25,
@@ -106,17 +106,6 @@
       "reason": "scanning"
     },
     {
-      "symbol": "BTC/USDT",
-      "price": 47292.79,
-      "htf_bias": "BEAR",
-      "rsi": 40.9,
-      "rvol": 0.45,
-      "long_score": 10,
-      "short_score": 30,
-      "source": "binance.us",
-      "reason": "scanning"
-    },
-    {
       "symbol": "BNB/USDT",
       "price": 449.3,
       "htf_bias": "BEAR",
@@ -128,13 +117,24 @@
       "reason": "scanning"
     },
     {
-      "symbol": "BOND/USDT",
-      "price": 3.44,
+      "symbol": "BTC/USDT",
+      "price": 47292.79,
       "htf_bias": "BEAR",
-      "rsi": 2.6,
-      "rvol": 0.0,
+      "rsi": 40.9,
+      "rvol": 0.45,
       "long_score": 10,
       "short_score": 30,
+      "source": "binance.us",
+      "reason": "scanning"
+    },
+    {
+      "symbol": "PUMP/USDT",
+      "price": 0.003511,
+      "htf_bias": "BULL",
+      "rsi": 39.1,
+      "rvol": 0.61,
+      "long_score": 30,
+      "short_score": 10,
       "source": "binance.us",
       "reason": "scanning"
     }
